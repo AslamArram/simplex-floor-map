@@ -62,7 +62,8 @@ h1{font-family:var(--display);font-weight:700;font-size:1.8rem;margin:0;letter-s
 .dense .card .code{font-size:.8rem}
 .dense .bars div span{display:none}
 .card .late{font-weight:700;color:var(--late)}
-.card .pic{float:right;width:52px;height:40px;object-fit:contain;margin:0 0 2px 6px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.12))}
+.card .pic{position:absolute;right:8px;top:22px;width:64px;height:44px;object-fit:contain;opacity:.22;pointer-events:none;z-index:0}
+.card>*:not(.pic){position:relative;z-index:1}
 .nine .card .pic,.dense .card .pic{display:none}
 .card .techrow{margin-top:3px}
 .card .techbtn{font-size:.62rem;padding:1px 8px;border-radius:99px;color:var(--cc);border-color:color-mix(in srgb,var(--cc) 35%,transparent);background:transparent}
@@ -121,7 +122,7 @@ button:focus-visible,.card:focus-visible,.cell:focus-visible{outline:2px solid v
   .card .code{font-size:1.3rem;white-space:nowrap;overflow:visible}
   .card .row{padding-right:38px}
   .card .row .info{position:absolute;top:10px;right:10px}
-  .card .pic{float:left;width:92px;height:72px;margin:0 12px 6px 0;object-fit:contain;border-radius:10px;background:radial-gradient(ellipse at center,color-mix(in srgb,var(--cc) 12%,transparent),transparent 70%)}
+  .card .pic{position:static;opacity:1;float:left;width:92px;height:72px;margin:0 12px 6px 0;object-fit:contain;border-radius:10px;background:radial-gradient(ellipse at center,color-mix(in srgb,var(--cc) 12%,transparent),transparent 70%)}
   .card .bars{clear:both}
   .card .type{font-size:.7rem;padding:2px 8px}
   .card .stage{font-size:.8rem;white-space:normal;margin-top:2px}
