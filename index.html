@@ -1,0 +1,429 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Factory B Floor Map</title><script>window.FM_VIEW=true</script></head><body>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: plan view rotated 180°, factory column 11 at top, lanes C | B | A; each lane+column cell holds any number of cards */
+:root{
+  --bg:#ffffff; --floor:#ffffff; --ink:#1d2421; --muted:#6b7570; --line:#e4e8e6;
+  --spot:#ffffff; --storage:#6b6f78; --late:#c8372d; --accent:#d9861c; --ok:#2f7d4f; --sel:#1f6fd1; --plain:#9aa3a0;
+  --router:#3b6ea8; --fiber:#8a4fb0; --co2:#b5473a; --marker:#2f7d4f; --buffer:#7a7f3a;
+  --display:"Barlow Condensed",system-ui,sans-serif; --body:Inter,system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141917; --floor:#1b211e; --ink:#e4ebe7; --muted:#9aa69f; --line:#36403b;
+  --spot:#222a26; --storage:#a3a8b2; --late:#f07a6e; --accent:#f0a540; --ok:#5cbf85; --sel:#5ea0f0; --plain:#6f7a75;
+  --router:#6f9fd6; --fiber:#b98ad8; --co2:#e07f72; --marker:#5cbf85; --buffer:#b6bc6a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141917; --floor:#1b211e; --ink:#e4ebe7; --muted:#9aa69f; --line:#36403b;
+  --spot:#222a26; --storage:#a3a8b2; --late:#f07a6e; --accent:#f0a540; --ok:#5cbf85; --sel:#5ea0f0; --plain:#6f7a75;
+  --router:#6f9fd6; --fiber:#b98ad8; --co2:#e07f72; --marker:#5cbf85; --buffer:#b6bc6a; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px}
+h1{font-family:var(--display);font-weight:700;font-size:1.8rem;margin:0;letter-spacing:.02em}
+.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;margin-bottom:12px}
+.note{color:var(--muted);font-size:.8rem}
+.tag{font-family:var(--mono);font-size:.7rem;background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ink);padding:2px 8px;border-radius:99px}
+.tag.bad{background:color-mix(in srgb,var(--late) 18%,transparent)}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px;align-items:start}
+@media (max-width:820px){.wrap{grid-template-columns:1fr}}
+.floor{background:var(--floor);border:1px solid var(--line);border-radius:10px;padding:20px;overflow-x:auto}
+.plan{display:grid;grid-template-columns:34px repeat(3,minmax(190px,1fr));gap:14px 18px;min-width:660px}
+.colno{font-family:var(--mono);font-size:.75rem;color:var(--muted);display:flex;align-items:flex-start;justify-content:center;border-top:2px dashed var(--line);padding-top:4px}
+.lanehead{font-family:var(--display);font-size:1.05rem;font-weight:700;text-align:center;letter-spacing:.04em}
+.lanehead small{display:block;font-family:var(--body);font-weight:400;font-size:.7rem;color:var(--muted);letter-spacing:0}
+.cell{min-width:0;min-height:58px;border:1.5px dashed color-mix(in srgb,var(--zc) 45%,transparent);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;cursor:pointer;
+  background:radial-gradient(ellipse at center,color-mix(in srgb,var(--zc) 12%,transparent) 0%,color-mix(in srgb,var(--zc) 4%,transparent) 65%,transparent 100%);
+  box-shadow:0 0 22px color-mix(in srgb,var(--zc) 10%,transparent)}
+.cell>b{font-family:var(--display);font-size:.75rem;color:var(--zc);letter-spacing:.05em;text-transform:uppercase;display:flex;justify-content:space-between}
+.cell>b span{font-family:var(--mono);color:var(--muted);font-weight:500}
+.cell.has{border-style:solid}
+.cell.over,.cell.can{border-color:var(--sel);border-style:solid}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;min-width:0}
+.cell.dense .cards{grid-template-columns:repeat(auto-fill,minmax(70px,1fr))}
+.card{position:relative;min-width:0;background:linear-gradient(135deg,color-mix(in srgb,var(--cc) 10%,var(--spot)) 0%,var(--spot) 70%);border:1px solid color-mix(in srgb,var(--cc) 22%,transparent);border-radius:10px;padding:5px 8px 6px;cursor:grab;user-select:none;touch-action:none;font-size:.72rem;line-height:1.2;box-shadow:0 2px 8px color-mix(in srgb,var(--cc) 14%,transparent);transition:transform .15s,box-shadow .15s}
+.card:hover{transform:translateY(-1px);box-shadow:0 6px 16px color-mix(in srgb,var(--cc) 22%,transparent)}
+.card.sel{outline:2px solid var(--sel);outline-offset:1px}
+.card .row{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.card .code{font-family:var(--display);font-weight:700;font-size:.95rem;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .type{font-size:.58rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--cc);background:color-mix(in srgb,var(--cc) 12%,transparent);padding:1px 6px;border-radius:99px;flex:none}
+.card .stage{font-size:.64rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .stage b{color:var(--ink);font-weight:600}
+.bars{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:3px}
+.bars div{font-size:.56rem;color:var(--muted);font-family:var(--mono)}
+.bars i{display:block;height:4px;border-radius:99px;background:color-mix(in srgb,var(--cc) 10%,var(--line));overflow:hidden;margin-top:1px}
+.bars i s{display:block;height:100%;background:var(--ok);border-radius:99px;text-decoration:none}
+.nine .cards{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:84px;gap:10px;padding:4px}
+.nine .card,.nine .slot{height:84px;box-sizing:border-box;overflow:hidden}
+.nine .slot{border:1.5px dashed color-mix(in srgb,var(--zc) 45%,transparent);border-radius:10px}
+.nine .card{padding:4px 6px}
+.nine .card .type,.nine .card .stage{display:none}
+.nine .card .code{font-size:.85rem}
+.nine .bars div span{display:none}
+.dense .card{padding:4px 6px}
+.dense .card .type,.dense .card .stage{display:none}
+.dense .card .code{font-size:.8rem}
+.dense .bars div span{display:none}
+.card .late{font-weight:700;color:var(--late)}
+.card .techrow{margin-top:3px}
+.card .techbtn{font-size:.62rem;padding:1px 8px;border-radius:99px;color:var(--cc);border-color:color-mix(in srgb,var(--cc) 35%,transparent);background:transparent}
+.card .tech{white-space:normal;margin-top:2px}
+.card .tech div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .stored{font-size:.62rem;font-weight:600;color:var(--storage)}
+.areas{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:22px}
+.store{min-height:100px;--zc:var(--storage)}
+.retouch{min-height:100px;--zc:var(--accent)}
+.hotpress{min-height:100px;--zc:var(--plain)}
+.preasm{min-height:100px;--zc:var(--fiber);order:-1}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel{background:var(--floor);border:1px solid var(--line);border-radius:10px;padding:14px;box-shadow:0 4px 18px rgba(0,0,0,.04)}
+.panel h2{font-family:var(--display);font-size:1.1rem;margin:0 0 6px}
+.tray{display:flex;flex-direction:column;gap:6px;min-height:50px;border-radius:8px}
+.tray.over,.tray.can{outline:2px dashed var(--sel)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;margin:0;font-size:.8rem}
+dt{color:var(--muted)} dd{margin:0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:.72rem;color:var(--muted)}
+.legend span::before{content:"";display:inline-block;width:9px;height:9px;background:var(--c);margin-right:4px;border-radius:2px}
+button{font:inherit;font-size:.8rem;padding:4px 10px;border:1px solid var(--line);background:var(--spot);color:var(--ink);border-radius:6px;cursor:pointer}
+body.view .savebtn,body.view #reset,body.view #unplace,body.view .editnote{display:none}
+body.view .card{cursor:pointer}
+.savebtn{font-weight:600}.savebtn:not(:disabled){background:var(--sel);color:#fff;border-color:var(--sel)}.savebtn:disabled{opacity:.6;cursor:default}
+.search{font:inherit;font-size:.85rem;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--spot);color:var(--ink);width:min(260px,100%)}
+.card.hit{outline:3px solid var(--sel);outline-offset:1px}.searching .card:not(.hit){opacity:.25}
+button:focus-visible,.card:focus-visible,.cell:focus-visible{outline:2px solid var(--sel);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){.card{transition:none}}
+.card .info{flex:none;width:18px;height:18px;padding:0;border-radius:50%;font:600 .62rem/16px var(--mono);text-align:center;color:var(--cc);border-color:color-mix(in srgb,var(--cc) 35%,transparent);background:transparent}
+.card .info:hover{background:color-mix(in srgb,var(--cc) 12%,transparent)}
+.mdlg{overflow:auto;border:1px solid var(--line);border-radius:12px;padding:0;background:var(--floor);color:var(--ink);width:min(520px,calc(100vw - 32px));max-height:80vh;box-shadow:0 18px 50px rgba(0,0,0,.18)}
+.mdlg::backdrop{background:rgba(0,0,0,.25)}
+.mdlg header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--floor)}
+.mdlg header b{font-family:var(--display);font-size:1.1rem}
+.mdlg .mbody{padding:12px 16px 16px}
+.mdlg dd{overflow-wrap:anywhere}
+.mdlg h3{font-family:var(--display);font-size:.95rem;margin:16px 0 6px}
+.dur{width:100%;border-collapse:collapse;font-size:.78rem}
+.dur th,.dur td{text-align:left;padding:3px 6px;border-bottom:1px solid var(--line)}
+.dur th{color:var(--muted);font-weight:500}
+.dur td.n{text-align:right;font-family:var(--mono)}
+.dur tr.dep td{font-weight:700;background:color-mix(in srgb,var(--sel) 6%,transparent)}
+.techs{margin:6px 0 0;padding:0;list-style:none;font-size:.8rem}
+.techs li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid var(--line)}
+.techs li span{color:var(--muted);font-size:.7rem}
+</style>
+
+<div class="top">
+  <h1>Factory B Floor Map</h1>
+  <span class="tag sync" id="sync">Loading…</span>
+  <button id="savebtn" class="savebtn" type="button" disabled>Saved</button>
+  <button id="refbtn" type="button" title="Read the latest data from the sheet now">Refresh</button>
+  <input id="search" class="search" type="search" placeholder="Find machine code…" autocomplete="off" aria-label="Find machine code"><span class="note" id="searchcnt"></span>
+  <span class="note">Not to scale. View only. Live from the Work Orders sheet (checked every 30 s); <span id="livenote">A / E / D % and dates copied 27 Nov 2026.</span><span class="editnote"> Drag a card, or tap a card then tap a column.</span></span>
+</div>
+
+<div class="wrap">
+  <div class="floor"><div class="plan" id="plan"></div>
+    <div class="areas">
+    <div class="cell store" id="store" data-loc="S" tabindex="0"><b>Storage <span id="storecnt"></span></b><div class="cards" id="storecards"></div><span class="note" id="storeempty">Drop a card here to store it. The storage date is set on drop.</span></div>
+    <div class="cell retouch" id="retouch" data-loc="R" tabindex="0"><b>Retouch <span id="retcnt"></span></b><div class="cards" id="retcards"></div><span class="note" id="retempty">Machines at the final stage, before packaging.</span></div>
+    <div class="cell hotpress" id="hotpress" data-loc="HP" tabindex="0"><b>Hot Press <span id="hpcnt"></span></b><div class="cards" id="hpcards"></div><span class="note" id="hpempty">Hot Press machines on the floor.</span></div>
+    <div class="cell preasm" id="preasm" data-loc="P" tabindex="0"><b>Pre-Assembly work center <span id="precnt"></span></b><div class="cards" id="precards"></div><span class="note" id="preempty">Machines in pre-assembly.</span></div>
+    </div>
+  </div>
+  <div class="side">
+    <div class="panel"><h2>Card details</h2><div id="detail" class="note">Tap a card to see its details.</div></div>
+    <div class="panel"><h2>Not placed <span class="note" id="cnt"></span></h2><div class="tray" id="tray" data-loc=""></div></div>
+    <div class="panel legend">
+      <span style="--c:var(--router)">Router</span><span style="--c:var(--fiber)">Fiber</span><span style="--c:var(--co2)">CO2</span><span style="--c:var(--marker)">Marker</span><span style="--c:var(--buffer)">Marker buffer</span>
+      <span class="note" style="flex-basis:100%">A / E / D = Assembly, Electricity, Delivery %.</span>
+      <button id="reset" type="button">Reset to sheet copy</button>
+    </div>
+  </div>
+</div>
+
+<dialog class="mdlg" id="mdlg" aria-labelledby="mtitle"><header><div><b id="mtitle"></b> <span class="note" id="msub"></span></div><button type="button" id="mclose">Close</button></header><div class="mbody" id="mbody"></div></dialog>
+
+<script>
+// Snapshot 27 Nov 2026. Location and A/E/D % from 'Machine-Location'; work order code, due and arrival dates from the Work Order tabs.
+// Removed: markers 140, 142-148, 150, 153, 155, 157-160 (Due Date cell in Marker - Work Order reads DELIVERED).
+// [location, code, A, E, D, work order code, due, arrival]
+const SNAP=[
+ ["","26017RMKSA",75,100,33,"","2026-02-10","2026-11-11"],["A4","26068RMC",75,100,33,"","2026-11-18","2026-11-02"],["A5","26046RMKSA",50,0,0,"","2026-08-03","2026-11-23"],
+ ["A6","26018RMKSA",75,100,33,"","2026-02-10","2026-11-12"],["A7","26075RMC",50,100,33,"","2026-11-06","2026-11-12"],
+ ["B10","26072RMC",75,100,33,"","2026-11-02","2026-11-05"],["A11","26095RMI",0,0,0,"","2026-12-25",""],["B3","26061RMI",25,0,0,"","2026-11-30","2026-11-18"],
+ ["B4","26086RMC",75,100,33,"","2026-11-29","2026-11-11"],["B5","26093RMC",0,0,0,"","2027-01-24",""],["B6","26091RMIINV",75,50,0,"","2026-12-09","2026-11-03"],
+ ["B7","26039RMKSA",25,0,0,"","2026-07-04","2026-11-24"],["B7","26032RMKSA",0,0,0,"","2026-07-04",""],["B7","26037RMKSA",75,100,33,"","2026-07-04","2026-10-20"],
+ ["B8","26038RMKSA",75,100,33,"","2026-07-04","2026-10-26"],["B9","26049RMKSA",50,0,0,"","2026-08-03","2026-11-18"],
+ ["C10","L1610S-0006",0,0,0,"26052LMI","2026-11-29","2026-11-24"],["C10","L1610S-0004",50,100,0,"26048LMI","2026-11-08","2026-11-16"],["C10","L1610S-0005",50,100,0,"26051LMC","2026-11-26","2026-11-16"],
+ ["C11","149",100,100,100,"26001MFMSYR","2026-09-28","2026-10-20"],["C11","151",100,100,100,"26079MFMIINV","2026-10-20","2026-10-20"],["C11","152",100,100,100,"26032MFMC","2026-12-24","2026-10-20"],
+ ["C11","154",67,100,50,"26080MFMC","2026-11-11","2026-10-20"],["C11","156",67,0,0,"26069MFMC","2026-11-30","2026-10-20"],...["158","159","160","161"].map(n=>["B11",n,null,null,null,"","",n==="161"?"":"2026-10-20"]), // owner 27 Nov: B11 buffer holds 158-161
+ // owner put these in Storage on the Floor Map tab 27 Nov; dates from the Work Order tabs (148: Due Date says DELIVERED; 26002PMC not in Router/CO2/Marker Work Orders)
+ ["S","26001RMKWT",null,null,null,"","2026-08-29","2026-08-25"],["S","26064RM",null,null,null,"","2026-08-27","2026-09-07"],["S","26001RMSYR",null,null,null,"","2026-09-28","2026-09-29"],["S","26042RMC",null,null,null,"","2026-08-08","2026-08-26"],
+ ["S","L1610S-0002",null,null,null,"26001LMSYR","2026-09-28","2026-11-02"],["S","L1610S-0003",null,null,null,"26032LMI","2026-11-16","2026-11-07"],["S","26109RMI",null,null,null,"","2026-11-23","2026-08-11"],["S","26002PMC",null,null,null,"","",""],
+ ["S","26036RMKSA",null,null,null,"","2026-07-04","2026-10-17"],["S","26035RMKSA",null,null,null,"","2026-07-04","2026-10-17"],["S","148",null,null,null,"26061MFMC","","2026-10-20"],
+ // 27 Nov (owner card): arrived machines missing from the map; Not placed until the owner places them. Hot Press arrival dates are empty in the Work Order tab.
+ ["","26034RMKSA",null,null,null,"","2026-07-04","2026-09-10"],["","26005HPMC",null,null,null,"","2026-08-04",""],["","26012HPMC",null,null,null,"","2026-09-27",""]
+];
+// 'Rouer Stock Code' tab 27 Nov: WIP stock codes [stock, router code, head, shoulders]. Owner: WIP stock codes go to Pre-Assembly;
+// a stock code whose router is already on the map stays with that card (never duplicate codes).
+const STOCK=[["R-S-001","26092RMI",1,1],["R-S-002","26072RMC",1,1],["R-S-003","26017RMKSA",1,1],["R-S-004","26018RMKSA",1,1],["R-S-005","26046RMKSA",1,1],
+ ["R-S-006","26075RMC",1,1],["R-S-007","26049RMKSA",1,1],["R-S-008","26086RMC",1,1],
+ ...Array.from({length:27},(_,i)=>["R-S-0"+String(i+9).padStart(2,"0"),"",0,i+9<=20?1:0])];
+const LANE={A:4,B:3,C:2}, ROW=c=>13-c, COLS=[11,10,9,8,7,6,5,4,3]; // owner 27 Nov: columns start at 3; B12-B14 removed (owner comment "remove at all")
+// Positions (owner 27 Nov): A4-A11 (A11 buffer), B3-B11 (B11 buffer), C4-C11.
+const validLoc=loc=>{const m=/^([ABC])(\d{1,2})$/.exec(loc);if(!m)return false;const n=+m[2];return m[1]==="B"?n>=3&&n<=11:n>=4&&n<=11;};
+const TYPES={O:["Other","--plain"],H:["Hot Press","--plain"],R:["Router","--router"],F:["Fiber","--fiber"],C:["CO2","--co2"],M:["Marker","--marker"]};
+// Zone names from the owner's description; which machines really sit where comes from the sheet
+function zone(l,c){
+  if(l!=="C")return c===11?["Buffer","--buffer"]:["Router","--router"];
+  if(c>=4&&c<=6)return["Fiber","--fiber"]; if(c>=7&&c<=10)return["CO2","--co2"]; if(c>=11)return["Marker","--marker"]; return["",'--plain'];
+}
+const typeOf=code=>/RM/.test(code)?"R":/^L\d/.test(code)?"C":/^\d+$/.test(code)?"M":/HPM/.test(code)?"H":/FL/.test(code)?"F":"O"; // Fiber code pattern UNVERIFIED
+// Owner rules 27 Nov: A+E+D all 100% -> Storage; Assembly 100% only -> B11 buffer
+const ruleLoc=(loc,a,e,d)=>a===100&&e===100&&d===100?"S":a===100?"B11":loc;
+const fresh=()=>withStock(SNAP.map(([loc,code,a,e,d,wo,due,arr])=>({code,wo,due,arr,loc:ruleLoc(loc,a,e,d),type:typeOf(code),a,e,d,size:/^L1610/.test(code)?"1610":/^L1390/.test(code)?"1390":""})));
+function withStock(list){
+  STOCK.forEach(([st,rc,h,sh])=>{const on=rc&&list.find(k=>k.code===rc);
+    if(on){on.stock=st;on.head=h;on.shoulders=sh;return}
+    list.push({code:rc||st,stock:st,head:h,shoulders:sh,loc:"P",type:"R",a:null,e:null,d:null,wo:"",due:"",arr:"",size:""})});
+  return list}
+const KEY="fbm-real-10";
+const VIEW=!!window.FM_VIEW; if(VIEW)document.body.classList.add("view"); // owner 30 Nov: public view-only page
+const lateDays=k=>k.due?Math.max(0,Math.round((today-new Date(k.due))/864e5)):0;
+// Owner rule 27 Nov: each A block (columns 1-10) holds one machine
+// Owner rule 27 Nov: C11 Marker area = 9 equal blocks, one marker each
+const cap=loc=>/^A(10|[1-9])$/.test(loc)?1:loc==="C11"?9:Infinity;
+let cards;try{cards=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){}
+if(!cards)cards=fresh();
+// Owner rule 27 Nov: never duplicate codes (keep the first card of each code)
+{const seen=new Set();cards=cards.filter(k=>{const id=String(k.code).trim().toUpperCase();if(seen.has(id))return false;seen.add(id);return true})}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cards))}catch(e){}};
+const today=new Date(new Date().toDateString());
+const fmt=s=>new Date(s).toLocaleDateString("en-GB",{day:"numeric",month:"short"});
+// Owner 1 Dec: machine duration on the card = days since arrival (today - Arrival date of the Work Order)
+const techOpen=new Set(); // cards whose technician list is open (owner 1 Dec: names behind a button)
+const inFactory=k=>k.arr?Math.max(0,Math.round((today-new Date(k.arr))/864e5)):null;
+const stage=k=>k.a==null?"No data":k.d>0?"Delivery":k.e>0?"Electricity":k.a>0?"Assembly":"Not started";
+let selected=null;
+const plan=document.getElementById("plan"),tray=document.getElementById("tray");
+
+function buildPlan(){
+  const add=(cls,col,row,html)=>{const d=document.createElement("div");d.className=cls;d.style.gridColumn=col;d.style.gridRow=row;d.innerHTML=html;plan.appendChild(d);return d};
+  add("lanehead",LANE.C,1,"C<small>Fiber · CO2 · Marker</small>");
+  add("lanehead",LANE.B,1,"B<small>Router 1.3–1.5 m wide</small>");
+  add("lanehead",LANE.A,1,"A<small>Router 2–2.5 m wide</small>");
+  COLS.forEach(c=>{
+    add("colno",1,ROW(c),c);
+    ["A","B","C"].forEach(l=>{
+      if(!validLoc(l+c))return; // owner 27 Nov: no C blocks at columns 1-3; lane A = columns 4-10 (+ A11 buffer)
+      const [zn,zc]=zone(l,c),d=add("cell",LANE[l],ROW(c),`<b>${zn||"&nbsp;"}<span>${l}${c}</span></b><div class="cards"></div>`);
+      d.dataset.loc=l+c;d.tabIndex=0;d.style.setProperty("--zc",`var(${zc})`);
+    });
+  });
+}
+
+function cardEl(k){
+  const [tn,tc]=TYPES[k.type];
+  const e=document.createElement("div");e.className="card"+(selected===k.code?" sel":"");e.tabIndex=0;e.draggable=!VIEW;
+  e.dataset.code=k.code;e.style.setProperty("--cc",`var(${tc})`);
+  const bar=(l,v)=>`<div><span>${l} </span>${v==null?"–":v+"%"}<i><s style="width:${v||0}%"></s></i></div>`;
+  e.innerHTML=`<div class="row"><span class="code">${k.code}</span><span class="type">${tn}${k.size?" "+k.size:""}</span><button type="button" class="info" data-info="${k.code}" title="Machine details" aria-label="Machine details">i</button></div>
+   <div class="stage"><b>${stage(k)}</b>${k.wo?" · "+k.wo:""}${k.stock&&k.stock!==k.code?" · "+k.stock:""}</div><div class="stage">${k.arr?"Arr "+fmt(k.arr)+" · ":""}${k.due?"Due "+fmt(k.due):""}${lateDays(k)?` <span class="late">${lateDays(k)}d late</span>`:""}${inFactory(k)!=null?" · "+inFactory(k)+" d in factory":""}</div>${k.techs&&k.techs.length?`<div class="techrow"><button type="button" class="techbtn" data-tech="${esc(k.code)}">Tech (${k.techs.length})</button></div>${techOpen.has(k.code)?`<div class="stage tech">${k.techs.map(t=>`<div><b>${t[1]}d</b> ${esc(t[0])}</div>`).join("")}</div>`:""}`:""}${k.loc==="S"?`<div class="stored">Stored ${k.stored?fmt(k.stored):"date unknown"}</div>`:""}
+   <div class="bars">${bar("A",k.a)}${bar("E",k.e)}${bar("D",k.d)}</div>`;
+  return e;
+}
+
+function render(){
+  document.querySelectorAll(".cell .cards").forEach(c=>c.innerHTML="");
+  tray.innerHTML="";let free=0;
+  cards.forEach(k=>{
+    const box=k.loc&&document.querySelector(`.cell[data-loc="${k.loc}"] .cards`);
+    if(box)box.appendChild(cardEl(k));else{k.loc="";tray.appendChild(cardEl(k));free++}
+  });
+  const m=document.querySelector('.cell[data-loc="C11"]');if(m){m.classList.add("nine");const box=m.querySelector(".cards");for(let i=box.children.length;i<9;i++){const p=document.createElement("div");p.className="slot";box.appendChild(p)}}
+  document.querySelectorAll(".cell").forEach(c=>{const n=c.querySelectorAll(".card").length;c.classList.toggle("has",n>0);c.classList.toggle("dense",n>6&&!c.classList.contains("nine"));c.classList.toggle("can",!!selected)});
+  tray.classList.toggle("can",!!selected);
+  const sc=document.querySelectorAll("#storecards .card").length;
+  document.getElementById("storeempty").hidden=sc>0;document.getElementById("storecnt").textContent=sc?`(${sc})`:"";
+  const pc=document.querySelectorAll("#precards .card").length;
+  document.getElementById("preempty").hidden=pc>0;document.getElementById("precnt").textContent=pc?`(${pc})`:"";
+  const rc=document.querySelectorAll("#retcards .card").length;
+  document.getElementById("retempty").hidden=rc>0;document.getElementById("retcnt").textContent=rc?`(${rc})`:"";
+  const hc=document.querySelectorAll("#hpcards .card").length;
+  document.getElementById("hpempty").hidden=hc>0;document.getElementById("hpcnt").textContent=hc?`(${hc})`:"";
+  document.getElementById("cnt").textContent=`(${free})`;
+  applySearch();
+  showDetail();
+}
+
+function showDetail(){
+  const d=document.getElementById("detail"),k=cards.find(c=>c.code===selected);
+  if(!k){d.textContent="Tap a card to see its details.";return}
+  const nl='<span class="note">Not linked yet</span>';
+  const specs=k.type==="R"?["Base model","Gantry shoulder type","Gantry length","Head version"].map(s=>`<dt>${s}</dt><dd>${nl}</dd>`).join("")
+    :k.type==="C"?`<dt>Machine size</dt><dd>${k.size||nl}</dd>`:"";
+  d.innerHTML=`<dl><dt>Code</dt><dd>${k.code}</dd><dt>Type</dt><dd>${TYPES[k.type][0]}</dd>${specs}
+  <dt>Stage</dt><dd>${stage(k)}</dd><dt>Assembly</dt><dd>${k.a??"–"}%</dd><dt>Electricity</dt><dd>${k.e??"–"}%</dd><dt>Delivery</dt><dd>${k.d??"–"}%</dd>
+  ${k.stock?`<dt>Stock code</dt><dd>${k.stock}</dd><dt>Head / Shoulders</dt><dd>${k.head?"Yes":"No"} / ${k.shoulders?"Yes":"No"}</dd>`:""}${k.wo?`<dt>Work order code</dt><dd>${k.wo}</dd>`:""}<dt>Arrival</dt><dd>${k.arr?fmt(k.arr):"Not arrived"}</dd><dt>Due</dt><dd>${k.due?fmt(k.due):nl}</dd><dt>Delayed</dt><dd>${lateDays(k)?lateDays(k)+" days":"On time"}</dd>${k.stored?`<dt>Stored</dt><dd>${fmt(k.stored)}</dd>`:""}<dt>Days in factory</dt><dd>${inFactory(k)??"–"}</dd><dt>Technicians</dt><dd>${k.techs&&k.techs.length?k.techs.map(t=>esc(t[0])+": "+t[1]+" d").join("<br>"):nl}</dd>
+  <dt>Location</dt><dd>${k.loc==="S"?"Storage":k.loc==="R"?"Retouch":k.loc==="P"?"Pre-Assembly work center":k.loc==="HP"?"Hot Press area":k.loc||"Not placed"}</dd></dl>
+  <p><button type="button" id="mdetails">Machine details</button>${k.loc?' <button type="button" id="unplace">Move to Not placed</button>':""}</p><p class="note editnote">Tap a column cell to move it there.</p>`;
+  const u=document.getElementById("unplace");if(u)u.onclick=()=>place(k.code,"");
+  document.getElementById("mdetails").onclick=()=>openDetails(k.code);
+}
+
+function place(code,loc){
+  if(VIEW)return; // view-only page (public link): no moves
+  const k=cards.find(c=>c.code===code);if(!k)return;
+  const no=t=>{setSync(t,1);render();}; // owner 1 Dec: say why a move is refused (it used to snap back silently)
+  if(loc&&loc!==k.loc&&cards.filter(c=>c.loc===loc).length>=cap(loc))return no(`${loc} is full: move ${cards.filter(c=>c.loc===loc).map(c=>c.code).join(", ")} out first`); // block full
+  if(loc==="C10"&&k.type!=="C")return no("C10 takes CO2 machines only"); // owner 27 Nov: C10 is CO2 only
+  if(/^C[4-6]$/.test(loc)&&k.type!=="F")return no(loc+" takes Fiber machines only"); // owner 27 Nov: Fiber blocks C4-C6 take Fiber only
+  if(loc==="S"&&k.loc!=="S")k.stored=today.toISOString().slice(0,10);
+  if(loc!=="S")delete k.stored;
+  k.loc=loc;selected=code;save();render();queueMove(k);
+}
+
+document.addEventListener("click",e=>{
+  const ib=e.target.closest(".info");if(ib){e.stopPropagation();openDetails(ib.dataset.info);return}
+  const tb=e.target.closest(".techbtn");if(tb){e.stopPropagation();const c=tb.dataset.tech;techOpen.has(c)?techOpen.delete(c):techOpen.add(c);render();return}
+  if(e.target.closest("#mdlg"))return;
+  const c=e.target.closest(".card");
+  if(c){selected=selected===c.dataset.code?null:c.dataset.code;render();return}
+  const t=e.target.closest(".cell,.tray");
+  if(t&&selected)place(selected,t.dataset.loc);
+});
+document.addEventListener("dragstart",e=>{const c=e.target.closest(".card");if(c)e.dataTransfer.setData("text/plain",c.dataset.code)});
+document.addEventListener("dragover",e=>{const t=e.target.closest(".cell,.tray");if(t){e.preventDefault();t.classList.add("over")}});
+document.addEventListener("dragleave",e=>{const t=e.target.closest(".cell,.tray");if(t)t.classList.remove("over")});
+document.addEventListener("drop",e=>{const t=e.target.closest(".cell,.tray");if(!t)return;e.preventDefault();t.classList.remove("over");place(e.dataTransfer.getData("text/plain"),t.dataset.loc)});
+// Owner 27 Nov: search bar; matches code, work order code or stock code, dims the other cards. Enter = open the first match.
+const searchEl=document.getElementById("search");
+function applySearch(){
+  const q=searchEl.value.trim().toUpperCase();document.body.classList.toggle("searching",!!q);
+  let n=0,first=null;
+  document.querySelectorAll(".card").forEach(el=>{const k=cards.find(c=>c.code===el.dataset.code);
+    const hit=!!q&&!!k&&[k.code,k.wo,k.stock].some(v=>String(v||"").toUpperCase().includes(q));
+    el.classList.toggle("hit",hit);if(hit){n++;if(!first)first=el}});
+  document.getElementById("searchcnt").textContent=q?(n?`${n} found`:"Not on the map"):"";
+  return first;
+}
+searchEl.addEventListener("input",()=>{const f=applySearch();if(f)f.scrollIntoView({block:"center",behavior:"smooth"})});
+searchEl.addEventListener("keydown",e=>{if(e.key==="Enter"){const f=applySearch();if(f){selected=f.dataset.code;render();const g=document.querySelector(`.card[data-code="${CSS.escape(selected)}"]`);if(g)g.scrollIntoView({block:"center"})}}
+  if(e.key==="Escape"){searchEl.value="";applySearch()}});
+// Owner 27 Nov: moves wait for the Save button (pending list); the sheet is not read over unsaved moves.
+let pending=[];
+const saveBtn=document.getElementById("savebtn");
+function updSave(){saveBtn.disabled=!pending.length;saveBtn.textContent=pending.length?`Save ${pending.length} change${pending.length>1?"s":""}`:"Saved";}
+function queueMove(k){pending=pending.filter(p=>p.code!==k.code);pending.push({code:k.code,loc:k.loc,stored:k.stored||""});updSave();setSync("Not saved yet",1);}
+function reapplyPending(){for(const p of pending){const k=cards.find(c=>c.code===p.code);if(k){k.loc=p.loc;if(p.stored)k.stored=p.stored;else delete k.stored;}}save();render();}
+saveBtn.onclick=()=>{if(pending.length)saveAll();};
+window.addEventListener("beforeunload",e=>{if(pending.length){e.preventDefault();e.returnValue="";}});
+document.getElementById("refbtn").onclick=()=>refreshNow();
+document.getElementById("reset").onclick=()=>{pending=[];updSave();cards=fresh();selected=null;save();render();syncNow();};
+
+
+// Owner 1 Dec: card A / E / D % and dates live from the Work Order tabs (server fmLive_), matched by card code or work order code.
+function applyLive(live,techs){
+  if(!live&&!techs)return false;let ch=false;
+  if(techs)for(const k of cards){const t=techs[String(k.wo||k.code).toUpperCase()]||techs[String(k.code).toUpperCase()]||null;
+    if(JSON.stringify(t)!==JSON.stringify(k.techs||null)){k.techs=t;ch=true}}
+  live=live||{};
+  // owner 1 Dec: every WIP machine of the Work Order tabs is on the page; one that is missing is added under Not placed
+  const have=new Set();cards.forEach(k=>[k.code,k.wo,k.stock].forEach(x=>{if(x)have.add(String(x).toUpperCase())}));
+  for(const r of new Set(Object.values(live))){
+    if(!r||!r.wip)continue;
+    const show=(r.type==="C"||r.type==="M")&&r.stock?r.stock:r.wo;
+    if([r.wo,r.stock,show].some(x=>x&&have.has(String(x).toUpperCase())))continue;
+    cards.push({code:show,loc:"",type:typeOf(show)==="O"?r.type||"O":typeOf(show),a:r.a,e:r.e,d:r.d,wo:r.wo,due:r.due,arr:r.arr,size:/^L1610/.test(show)?"1610":/^L1390/.test(show)?"1390":"",stock:""});
+    [r.wo,r.stock,show].forEach(x=>{if(x)have.add(String(x).toUpperCase())});ch=true;
+  }
+  for(const k of cards){const r=live[String(k.code).toUpperCase()]||(k.wo&&live[String(k.wo).toUpperCase()]);if(!r)continue;
+    for(const f of ["a","e","d","arr","due"])if(r[f]!==undefined&&k[f]!==r[f]){k[f]=r[f];ch=true}
+    if(r.wo&&!k.wo){k.wo=r.wo;ch=true}}
+  const n=document.getElementById("livenote");if(n)n.textContent="A / E / D % and dates live from the Work Order tabs.";
+  if(ch)save();return ch;
+}
+// Owner 30 Nov: "Machine details" button on each card, read from the Data Base tabs (header row 1, machine code in column B).
+// Lookup key = work order code when the card has one (CO2 / Marker cards show the stock code), else the card code.
+const DB_ALL=["Router - Data Base","Co2 - Data Base","Marker - Data Base","Hot Press - Data Base","Fiber Laser - Data Base","Vacuum Press - Data Base"];
+const DB_TABS={R:[DB_ALL[0]],C:[DB_ALL[1]],M:[DB_ALL[2]],H:[DB_ALL[3]],F:[DB_ALL[4]],O:DB_ALL};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dbKey=k=>String(k.wo||k.code).trim().toUpperCase();
+function dbFind(values,key){ // values = the tab from A1; returns the first row whose column B equals key
+  const h=values[0]||[];
+  for(let i=1;i<values.length;i++){const r=values[i]||[];if(String(r[1]??"").trim().toUpperCase()===key)
+    return{row:i+1,fields:h.map((x,j)=>[String(x??"").trim(),String(r[j]??"").trim()]).filter((f,j)=>j>=1&&f[0])}}
+  return null;
+}
+const mdlg=document.getElementById("mdlg");let mOpenFor="";
+document.getElementById("mclose").onclick=()=>mdlg.close();
+mdlg.addEventListener("click",e=>{if(e.target===mdlg)mdlg.close()});
+async function openDetails(code){
+  const k=cards.find(c=>c.code===code);if(!k)return;
+  const tabs=DB_TABS[k.type]||DB_ALL,key=dbKey(k),mb=document.getElementById("mbody");mOpenFor=code;
+  document.getElementById("mtitle").textContent=k.code;
+  document.getElementById("msub").textContent=k.wo&&k.wo!==k.code?"Work order "+k.wo:"";
+  mb.innerHTML='<div id="mhist"><p class="note">Reading durations and technicians…</p></div><div id="mdb"><p class="note">Reading the Data Base tab…</p></div>';
+  if(!mdlg.open)mdlg.showModal();
+  const er=e=>esc((e&&(e.message||e.code))||"error");
+  if(typeof fetchHistory==="function")fetchHistory(k.type,key).then(h=>{if(mOpenFor===code)renderHistory(h)},e=>{if(mOpenFor===code)document.getElementById("mhist").innerHTML=`<p class="note">Could not read durations (${er(e)}).</p>`});
+  else document.getElementById("mhist").innerHTML='<p class="note">Durations and technicians: open the map from the sheet (More &gt; Floor Map) or the web link.</p>';
+  let res;try{res=await fetchDetails(tabs,key)}catch(e){if(mOpenFor===code)document.getElementById("mdb").innerHTML=`<p class="note">Could not read the Data Base (${er(e)}).</p>`;return}
+  if(mOpenFor!==code)return;
+  const db=document.getElementById("mdb");
+  if(!res){db.innerHTML=`<p class="note">No row for <b>${esc(key)}</b> in column B of ${esc(tabs.join(", "))}.</p>`;return}
+  const nm=res.fields.find(f=>f[0].toLowerCase()==="name");
+  if(nm&&nm[1])document.getElementById("msub").textContent=(k.wo&&k.wo!==k.code?"Work order "+k.wo+" · ":"")+"Client: "+nm[1];
+  db.innerHTML=`<h3>Machine data</h3><p class="note">${esc(res.tab)}, row ${res.row}</p><dl>${res.fields.map(([h,v])=>`<dt>${esc(h.toLowerCase()==="name"?"Client":h)}</dt><dd>${v?esc(v):'<span class="note">–</span>'}</dd>`).join("")}</dl>`;
+}
+// Owner 30 Nov: duration of each department + technicians who worked on it and how many days (same rules as the Stage Durations report)
+const dfmt=s=>s?fmt(s):"–";
+function renderHistory(h){
+  const el=document.getElementById("mhist");
+  if(!h||(!h.techs.length&&!h.stages.some(s=>s.start||s.finish))){el.innerHTML='<h3>Department durations</h3><p class="note">No start or finish dates and no technicians recorded yet for this machine.</p>';return}
+  const deps=["Assembly","Electricity","Delivery"].map(d=>{const ss=h.stages.filter(s=>s.dept===d);
+    const st=ss.map(s=>s.start).filter(Boolean).sort()[0]||"",fn=ss.map(s=>s.finish).filter(Boolean).sort().pop()||"";
+    return{d,ss,st,fn,days:st&&fn?Math.round((new Date(fn)-new Date(st))/864e5):null,done:ss.every(s=>s.done)}});
+  const row=(cls,name,st,fn,days,done)=>`<tr class="${cls}"><td>${esc(name)}${done?" ✓":""}</td><td>${dfmt(st)}</td><td>${dfmt(fn)}</td><td class="n">${days==null?"–":days}</td></tr>`;
+  const nt=h.techs.length;
+  el.innerHTML=`<h3>Department durations</h3><table class="dur"><tr><th>Stage</th><th>Start</th><th>Finish</th><th>Days</th></tr>${deps.map(x=>row("dep",x.d,x.st,x.fn,x.days,x.done)+x.ss.map(s=>row("",s.stage,s.start,s.finish,s.days,s.done)).join("")).join("")}</table>
+  <p class="note">Start = first Actual Start in the schedule; Finish = ${esc(h.tab||"Productivity-Data Base")}. ✓ = done.</p>
+  <p><button type="button" id="techbtn"${nt?"":" disabled"}>Technicians (${nt})</button></p><ul class="techs" id="techlist" hidden>${h.techs.map(t=>`<li><b>${esc(t.name)}</b><span>${esc(t.stages.join(", "))}</span><b>${t.days?t.days+" day"+(t.days>1?"s":""):"named, no plan days"}</b></li>`).join("")}</ul>`;
+  const b=document.getElementById("techbtn");if(b)b.onclick=()=>{const l=document.getElementById("techlist");l.hidden=!l.hidden};
+}
+
+// ---- Public view-only page on GitHub Pages (owner 2 Dec 2026): reads the sheet script's read-only JSON feed (fmFeed_ in TabGroups.gs) ----
+const AREA_COL={1:"P",2:"S",3:"R",4:"",5:"HP"}, LANE_COL={1:"C",2:"B",3:"A"};
+const syncEl=document.getElementById("sync");
+const setSync=(t,bad)=>{syncEl.textContent=t;syncEl.classList.toggle("bad",!!bad)};
+const hhmm=d=>d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+const codesIn=v=>String(v??"").split(/[\n,;]+/).map(x=>x.trim()).filter(x=>x&&x!=="—"&&x!=="-");
+function applySheet(values){
+  values=values||[];const found=new Map();
+  const ah=values.findIndex(r=>String((r||[])[0]||"").trim().toLowerCase()==="areas");
+  for(let i=1;i<(ah>0?ah:values.length);i++){const r=values[i]||[];const col=parseInt(r[0],10);if(!(col>=3&&col<=11))continue;
+    for(const c in LANE_COL)if(validLoc(LANE_COL[c]+col))for(const code of codesIn(r[c]))if(!found.has(code.toUpperCase()))found.set(code.toUpperCase(),[code,LANE_COL[c]+col]);}
+  const ar=ah>=0?(values[ah+1]||[]):[];
+  for(const c in AREA_COL)for(const code of codesIn(ar[c]))if(!found.has(code.toUpperCase()))found.set(code.toUpperCase(),[code,AREA_COL[c]]);
+  if(!found.size)return false;
+  for(const k of cards){const f=found.get(k.code.toUpperCase());k.loc=f?f[1]:"";if(k.loc!=="S")delete k.stored;}
+  for(const [up,[code,loc]] of found)if(!cards.some(k=>k.code.toUpperCase()===up))
+    cards.push({code,loc,type:typeOf(code),a:null,e:null,d:null,wo:"",due:"",arr:"",size:"",stock:""});
+  render();return true;
+}
+const FEED="https://script.google.com/macros/s/AKfycbwcMeMoJZzzFdJTRxATy9j-GjM-ypFolSZI4OkktqorjJHOBwvNjxptSxPeCXmOAVw/exec?page=data";
+const saveAll=()=>{},syncNow=()=>{};
+async function feed(q){ // {ok, data} from the sheet script; throws on error
+  const r=await fetch(FEED+(q?"&"+new URLSearchParams(q):""),{cache:"no-store"});
+  const j=await r.json();if(!j||!j.ok)throw{message:(j&&j.error)||"no data"};return j.data;
+}
+let inFlight=false;
+async function refresh(){
+  if(inFlight)return;inFlight=true;
+  try{const v=await feed();const ch=applyLive(v&&v.live,v&&v.techs);if(!applySheet(v&&v.grid)&&ch)render();setSync("Live · "+hhmm(new Date()))}
+  catch(e){setSync("Sheet unreachable, showing last copy",1)}
+  finally{inFlight=false}
+}
+const fetchHistory=(type,key)=>feed({q:"hist",type,key});
+const fetchDetails=(tabs,key)=>feed({q:"det",key,tabs:[].concat(tabs||[]).join("|")});
+function refreshNow(){setSync("Refreshing…");refresh();}
+setSync("Connecting…");refresh();setInterval(refresh,30000);
+buildPlan();render();
+</script>
+</body></html>
