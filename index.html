@@ -62,6 +62,8 @@ h1{font-family:var(--display);font-weight:700;font-size:1.8rem;margin:0;letter-s
 .dense .card .code{font-size:.8rem}
 .dense .bars div span{display:none}
 .card .late{font-weight:700;color:var(--late)}
+.card .pic{float:right;width:52px;height:40px;object-fit:contain;margin:0 0 2px 6px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.12))}
+.nine .card .pic,.dense .card .pic{display:none}
 .card .techrow{margin-top:3px}
 .card .techbtn{font-size:.62rem;padding:1px 8px;border-radius:99px;color:var(--cc);border-color:color-mix(in srgb,var(--cc) 35%,transparent);background:transparent}
 .card .tech{white-space:normal;margin-top:2px}
@@ -97,6 +99,46 @@ button:focus-visible,.card:focus-visible,.cell:focus-visible{outline:2px solid v
 .mdlg header b{font-family:var(--display);font-size:1.1rem}
 .mdlg .mbody{padding:12px 16px 16px}
 .mdlg dd{overflow-wrap:anywhere}
+/* Phone layout (owner 2 Dec 2026: "more space and modern"): one factory column at a time, lanes C, B, A under each other, full codes */
+@media (max-width:700px){
+  body{padding-block:20px}
+  h1{font-size:2rem}
+  .top{gap:10px 12px;margin-bottom:18px}
+  .top .search{width:100%;font-size:1rem;padding:10px 14px;border-radius:12px}
+  .top button{padding:8px 14px;border-radius:10px}
+  .floor{padding:14px;border-radius:18px;overflow:visible;border:none;background:transparent;padding:0}
+  .plan{grid-template-columns:1fr;min-width:0;gap:12px}
+  .plan>*{grid-column:1 !important;grid-row:auto !important}
+  .lanehead{display:none}
+  .colno{justify-content:flex-start;font-family:var(--display);font-size:1.15rem;font-weight:700;color:var(--ink);border-top:none;padding:18px 2px 0;letter-spacing:.03em}
+  .colno::before{content:"Column\00a0"}
+  .cell{border-radius:18px;padding:14px;gap:10px;min-height:0;box-shadow:0 6px 24px color-mix(in srgb,var(--zc) 10%,transparent)}
+  .cell>b{font-size:.9rem}
+  .cards{grid-template-columns:1fr;gap:10px}
+  .cell.dense .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .card{border-radius:14px;padding:12px 14px;font-size:.85rem;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+  .card .row{flex-wrap:wrap;row-gap:4px}
+  .card .code{font-size:1.3rem;white-space:nowrap;overflow:visible}
+  .card .row{padding-right:38px}
+  .card .row .info{position:absolute;top:10px;right:10px}
+  .card .pic{float:left;width:92px;height:72px;margin:0 12px 6px 0;object-fit:contain;border-radius:10px;background:radial-gradient(ellipse at center,color-mix(in srgb,var(--cc) 12%,transparent),transparent 70%)}
+  .card .bars{clear:both}
+  .card .type{font-size:.7rem;padding:2px 8px}
+  .card .stage{font-size:.8rem;white-space:normal;margin-top:2px}
+  .card .info{width:30px;height:30px;font-size:.8rem;line-height:28px}
+  .card .techbtn{font-size:.75rem;padding:4px 12px}
+  .bars{gap:10px;margin-top:8px}
+  .bars div{font-size:.7rem}
+  .bars i{height:6px}
+  .nine .cards{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:96px}
+  .nine .card,.nine .slot{height:96px}
+  .nine .card{padding:8px}
+  .nine .card .code{font-size:1.1rem}
+  .nine .bars{gap:4px}
+  .nine .card .info{width:24px;height:24px;line-height:22px}
+  .areas{gap:14px;margin-top:26px}
+  .panel{border-radius:18px;padding:16px}
+}
 .mdlg h3{font-family:var(--display);font-size:.95rem;margin:16px 0 6px}
 .dur{width:100%;border-collapse:collapse;font-size:.78rem}
 .dur th,.dur td{text-align:left;padding:3px 6px;border-bottom:1px solid var(--line)}
@@ -168,6 +210,9 @@ const STOCK=[["R-S-001","26092RMI",1,1],["R-S-002","26072RMC",1,1],["R-S-003","2
 const LANE={A:4,B:3,C:2}, ROW=c=>13-c, COLS=[11,10,9,8,7,6,5,4,3]; // owner 27 Nov: columns start at 3; B12-B14 removed (owner comment "remove at all")
 // Positions (owner 27 Nov): A4-A11 (A11 buffer), B3-B11 (B11 buffer), C4-C11.
 const validLoc=loc=>{const m=/^([ABC])(\d{1,2})$/.exec(loc);if(!m)return false;const n=+m[2];return m[1]==="B"?n>=3&&n<=11:n>=4&&n<=11;};
+// owner 2 Dec 2026: machine photos from simplexarabia.net product pages (Hot Press: none on the site)
+const PHOTO={R:"https://simplexarabia.net/wp-content/uploads/2024/12/B-axis-ST.187-transparent.png",C:"https://simplexarabia.net/wp-content/uploads/2024/12/%D8%B3%D8%B4%D9%8A.png",
+  M:"https://simplexarabia.net/wp-content/uploads/2024/12/marking.png",F:"https://simplexarabia.net/wp-content/uploads/2024/12/3-1.webp"};
 const TYPES={O:["Other","--plain"],H:["Hot Press","--plain"],R:["Router","--router"],F:["Fiber","--fiber"],C:["CO2","--co2"],M:["Marker","--marker"]};
 // Zone names from the owner's description; which machines really sit where comes from the sheet
 function zone(l,c){
@@ -210,7 +255,7 @@ function buildPlan(){
   add("lanehead",LANE.A,1,"A<small>Router 2–2.5 m wide</small>");
   COLS.forEach(c=>{
     add("colno",1,ROW(c),c);
-    ["A","B","C"].forEach(l=>{
+    ["C","B","A"].forEach(l=>{ // C, B, A: the order a phone shows them (one column under the other)
       if(!validLoc(l+c))return; // owner 27 Nov: no C blocks at columns 1-3; lane A = columns 4-10 (+ A11 buffer)
       const [zn,zc]=zone(l,c),d=add("cell",LANE[l],ROW(c),`<b>${zn||"&nbsp;"}<span>${l}${c}</span></b><div class="cards"></div>`);
       d.dataset.loc=l+c;d.tabIndex=0;d.style.setProperty("--zc",`var(${zc})`);
@@ -223,8 +268,8 @@ function cardEl(k){
   const e=document.createElement("div");e.className="card"+(selected===k.code?" sel":"");e.tabIndex=0;e.draggable=!VIEW;
   e.dataset.code=k.code;e.style.setProperty("--cc",`var(${tc})`);
   const bar=(l,v)=>`<div><span>${l} </span>${v==null?"–":v+"%"}<i><s style="width:${v||0}%"></s></i></div>`;
-  e.innerHTML=`<div class="row"><span class="code">${k.code}</span><span class="type">${tn}${k.size?" "+k.size:""}</span><button type="button" class="info" data-info="${k.code}" title="Machine details" aria-label="Machine details">i</button></div>
-   <div class="stage"><b>${stage(k)}</b>${k.wo?" · "+k.wo:""}${k.stock&&k.stock!==k.code?" · "+k.stock:""}</div><div class="stage">${k.arr?"Arr "+fmt(k.arr)+" · ":""}${k.due?"Due "+fmt(k.due):""}${lateDays(k)?` <span class="late">${lateDays(k)}d late</span>`:""}${inFactory(k)!=null?" · "+inFactory(k)+" d in factory":""}</div>${k.techs&&k.techs.length?`<div class="techrow"><button type="button" class="techbtn" data-tech="${esc(k.code)}">Tech (${k.techs.length})</button></div>${techOpen.has(k.code)?`<div class="stage tech">${k.techs.map(t=>`<div><b>${t[1]}d</b> ${esc(t[0])}</div>`).join("")}</div>`:""}`:""}${k.loc==="S"?`<div class="stored">Stored ${k.stored?fmt(k.stored):"date unknown"}</div>`:""}
+  e.innerHTML=`${PHOTO[k.type]?`<img class="pic" src="${PHOTO[k.type]}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:""}<div class="row"><span class="code">${k.code}</span><span class="type">${tn}${k.size?" "+k.size:""}</span><button type="button" class="info" data-info="${k.code}" title="Machine details" aria-label="Machine details">i</button></div>
+   <div class="stage"><b>${stage(k)}</b>${k.wo?" · "+k.wo:""}${k.stock&&k.stock!==k.code?" · "+k.stock:""}</div><div class="stage">${[k.arr?"Arr "+fmt(k.arr):"",k.due?"Due "+fmt(k.due)+(lateDays(k)?` <span class="late">${lateDays(k)}d late</span>`:""):"",inFactory(k)!=null?inFactory(k)+" d in factory":""].filter(x=>x).join(" · ")}</div>${k.techs&&k.techs.length?`<div class="techrow"><button type="button" class="techbtn" data-tech="${esc(k.code)}">Tech (${k.techs.length})</button></div>${techOpen.has(k.code)?`<div class="stage tech">${k.techs.map(t=>`<div><b>${t[1]}d</b> ${esc(t[0])}</div>`).join("")}</div>`:""}`:""}${k.loc==="S"?`<div class="stored">Stored ${k.stored?fmt(k.stored):"date unknown"}</div>`:""}
    <div class="bars">${bar("A",k.a)}${bar("E",k.e)}${bar("D",k.d)}</div>`;
   return e;
 }
