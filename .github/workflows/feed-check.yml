@@ -15,6 +15,8 @@ jobs:
           U="https://script.google.com/macros/s/AKfycbwcMeMoJZzzFdJTRxATy9j-GjM-ypFolSZI4OkktqorjJHOBwvNjxptSxPeCXmOAVw/exec?page=data"
           curl -sSL -o body.txt -H "Origin: https://aslamarram.github.io" "$U"
           python3 -c "import json;d=json.load(open('body.txt'));g=(d.get('data') or {}).get('grid') or [];print('ok=',d.get('ok'),'|',g[0][4] if g else '')"
+          curl -sSL -o snap.txt -w "snap %{time_total}s %{size_download} bytes\n" "$U&q=snap"
+          python3 -c "import json;d=json.load(open('snap.txt'));s=d.get('data') or {};it=s.get('items') or [];print('snap ok=',d.get('ok'),d.get('error',''),'|',s.get('at'),'| items',len(it),'| with Data Base row',sum(1 for k,v in it if v.get('det')))"
       - name: Page in a browser
         run: |
           npm i -s playwright@1.49.1 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
@@ -25,6 +27,9 @@ jobs:
           await p.goto('https://aslamarram.github.io/simplex-floor-map/?x='+Date.now(),{waitUntil:'load'});await p.waitForTimeout(12000);
           console.log('TAG:',await p.evaluate(()=>document.getElementById('sync').textContent));
           console.log('HAS FEED CODE:',await p.evaluate(()=>typeof feed==='function'),'| A9:',await p.evaluate(()=>cards.filter(c=>c.loc==='A9').map(c=>c.code).join(',')),'| A4:',await p.evaluate(()=>cards.filter(c=>c.loc==='A4').map(c=>c.code).join(',')));
+          console.log('SNAP LOADED:',await p.evaluate(()=>typeof snapGet==='function'&&!!DSNAP&&DSNAP.m.size));
+          const c0=await p.evaluate(()=>{const k=cards.find(c=>snapGet(dbKey(c)));return k&&k.code});const t0=Date.now();
+          if(c0){await p.evaluate(c=>openDetails(c),c0);await p.waitForTimeout(300);console.log('DETAILS',c0,'after 0.3 s:',(await p.evaluate(()=>document.getElementById('mbody').innerText)).replace(/\s+/g,' ').slice(0,300))}
           await b.close()})();
           JS
           node t.js
