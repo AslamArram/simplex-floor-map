@@ -25,7 +25,7 @@ jobs:
           const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1300,height:900}});
           p.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.log('CONSOLE',m.type(),m.text())});p.on('pageerror',e=>console.log('PAGEERROR',e.message));
           p.on('requestfailed',r=>console.log('REQFAIL',r.url().slice(0,90),r.failure()&&r.failure().errorText));
-          await p.goto('https://aslamarram.github.io/simplex-floor-map/?x='+Date.now(),{waitUntil:'load'});await p.waitForTimeout(12000);
+          await p.goto('https://aslamarram.github.io/simplex-floor-map/?x='+Date.now(),{waitUntil:'load'});await p.waitForTimeout(6000);
           console.log('TAG:',await p.evaluate(()=>document.getElementById('sync').textContent));
           console.log('HAS FEED CODE:',await p.evaluate(()=>typeof feed==='function'),'| A9:',await p.evaluate(()=>cards.filter(c=>c.loc==='A9').map(c=>c.code).join(',')),'| A4:',await p.evaluate(()=>cards.filter(c=>c.loc==='A4').map(c=>c.code).join(',')));
           console.log('SNAP LOADED:',await p.evaluate(()=>typeof snapGet==='function'&&!!DSNAP&&DSNAP.m.size));
