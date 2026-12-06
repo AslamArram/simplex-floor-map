@@ -1,0 +1,18 @@
+# Read-only check that the sheet's public data feed answers (prints status and the start of the reply).
+name: Feed check
+on:
+  push:
+    paths: [".github/workflows/feed-check.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          U="https://script.google.com/macros/s/AKfycbwcMeMoJZzzFdJTRxATy9j-GjM-ypFolSZI4OkktqorjJHOBwvNjxptSxPeCXmOAVw/exec?page=data"
+          curl -sSL -D headers.txt -o body.txt -w "final %{http_code} %{url_effective}\n" -H "Origin: https://aslamarram.github.io" "$U" | sed -E 's#(user_content_key=)[^&]*#\1…#'
+          grep -iE "^(HTTP|access-control|content-type|location)" headers.txt | sed -E 's#(user_content_key=)[^&]*#\1…#'
+          head -c 600 body.txt; echo
+          python3 -c "import json;d=json.load(open('body.txt'));print('ok=',d.get('ok'),'error=',d.get('error'));g=(d.get('data') or {}).get('grid') or [];print('grid rows',len(g));print('E2:',g[0][4] if g and len(g[0])>4 else '')" || true
