@@ -488,6 +488,15 @@ function dbFind(values,key){ // values = the tab from A1; returns the first row 
     return{row:i+1,fields:h.map((x,j)=>[String(x??"").trim(),String(r[j]??"").trim()]).filter((f,j)=>j>=1&&f[0])}}
   return null;
 }
+// Owner 6 Dec 2026: saved copy (snapshot) of durations, technicians and Data Base rows of every machine, read once from the
+// "Floor Map Data" tab (rebuilt every 4 hours), so Machine details opens at once. A machine missing from it is read live.
+let DSNAP=null;
+function snapSet(s){if(!s||!Array.isArray(s.items))return false;const m=new Map();
+  for(const [keys,d] of s.items)for(const k of [].concat(keys||[]))if(d&&!m.has(String(k).toUpperCase()))m.set(String(k).toUpperCase(),d);
+  DSNAP={at:String(s.at||""),m};return true}
+const snapGet=key=>DSNAP?DSNAP.m.get(String(key||"").trim().toUpperCase())||null:null;
+const snapHist=key=>snapGet(key);
+const snapDet=(tabs,key)=>{const s=snapGet(key);return s&&("det" in s)&&(!s.det||[].concat(tabs).includes(s.det.tab))?{v:s.det}:null};
 const mdlg=document.getElementById("mdlg");let mOpenFor="";
 document.getElementById("mclose").onclick=()=>mdlg.close();
 mdlg.addEventListener("click",e=>{if(e.target===mdlg)mdlg.close()});
@@ -496,7 +505,8 @@ async function openDetails(code){
   const tabs=DB_TABS[k.type]||DB_ALL,key=dbKey(k),mb=document.getElementById("mbody");mOpenFor=code;
   document.getElementById("mtitle").textContent=k.code;
   document.getElementById("msub").textContent=k.wo&&k.wo!==k.code?"Work order "+k.wo:"";
-  mb.innerHTML='<div id="mhist"><p class="note">Reading durations and technicians…</p></div><div id="mdb"><p class="note">Reading the Data Base tab…</p></div>';
+  mb.innerHTML='<div id="mhist"><p class="note">Reading durations and technicians…</p></div><div id="mdb"><p class="note">Reading the Data Base tab…</p></div><div id="msnap"></div>';
+  if(snapGet(key)&&DSNAP.at)document.getElementById("msnap").innerHTML=`<p class="note">Saved copy · ${esc(DSNAP.at.replace(/ · \d+ s$/,""))} (new copy every 4 hours)</p>`;
   if(!mdlg.open)mdlg.showModal();
   const er=e=>esc((e&&(e.message||e.code))||"error");
   if(typeof fetchHistory==="function")fetchHistory(k.type,key).then(h=>{if(mOpenFor===code)renderHistory(h)},e=>{if(mOpenFor===code)document.getElementById("mhist").innerHTML=`<p class="note">Could not read durations (${er(e)}).</p>`});
@@ -557,10 +567,13 @@ async function refresh(){
   catch(e){setSync("Sheet unreachable, showing last copy",1)}
   finally{inFlight=false}
 }
-const fetchHistory=(type,key)=>feed({q:"hist",type,key});
-const fetchDetails=(tabs,key)=>feed({q:"det",key,tabs:[].concat(tabs||[]).join("|")});
-function refreshNow(){setSync("Refreshing…");refresh();}
-setSync("Connecting…");refresh();setInterval(refresh,30000);
+const fetchHistory=(type,key)=>{const s=snapHist(key);return s?Promise.resolve(s):feed({q:"hist",type,key})};
+const fetchDetails=(tabs,key)=>{const s=snapDet(tabs,key);return s?Promise.resolve(s.v):feed({q:"det",key,tabs:[].concat(tabs||[]).join("|")})};
+// owner 6 Dec: saved copy of all machine details; kept in this browser too, so it is ready the moment the page opens
+try{snapSet(JSON.parse(localStorage.getItem("fmSnap1")||"null"))}catch(e){}
+async function loadSnap(){try{const s=await feed({q:"snap"});if(snapSet(s))try{localStorage.setItem("fmSnap1",JSON.stringify(s))}catch(e){}}catch(e){}}
+function refreshNow(){setSync("Refreshing…");refresh();loadSnap();}
+setSync("Connecting…");refresh();setInterval(refresh,30000);loadSnap();setInterval(loadSnap,30*60000);
 buildPlan();render();
 </script>
 </body></html>
