@@ -571,9 +571,14 @@ const fetchHistory=(type,key)=>{const s=snapHist(key);return s?Promise.resolve(s
 const fetchDetails=(tabs,key)=>{const s=snapDet(tabs,key);return s?Promise.resolve(s.v):feed({q:"det",key,tabs:[].concat(tabs||[]).join("|")})};
 // owner 6 Dec: saved copy of all machine details; kept in this browser too, so it is ready the moment the page opens
 try{snapSet(JSON.parse(localStorage.getItem("fmSnap1")||"null"))}catch(e){}
-async function loadSnap(){try{const s=await feed({q:"snap"});if(snapSet(s))try{localStorage.setItem("fmSnap1",JSON.stringify(s))}catch(e){}}catch(e){}}
+let liveSnap=false; // the sheet's own answer is never older than the file, so it wins
+async function loadSnap(){try{const s=await feed({q:"snap"});if(snapSet(s)){liveSnap=true;try{localStorage.setItem("fmSnap1",JSON.stringify(s))}catch(e){}}}catch(e){}}
+// owner 6 Dec: the same copy saved as a file on this page every 2 hours by GitHub (workflow "Save copy"), ready at once
+const SNAP_FILES=["snap.json","https://raw.githubusercontent.com/AslamArram/simplex-floor-map/claude/project-thread-2m82ai/snap.json"];
+async function loadFileSnap(){for(const u of SNAP_FILES){try{const r=await fetch(u,{cache:"no-cache"});if(!r.ok)continue;const s=await r.json();
+  if(!liveSnap&&snapSet(s))try{localStorage.setItem("fmSnap1",JSON.stringify(s))}catch(e){}return}catch(e){}}}
 function refreshNow(){setSync("Refreshing…");refresh();loadSnap();}
-setSync("Connecting…");refresh();setInterval(refresh,30000);loadSnap();setInterval(loadSnap,30*60000);
+setSync("Connecting…");refresh();setInterval(refresh,30000);loadFileSnap();loadSnap();setInterval(loadSnap,30*60000);
 buildPlan();render();
 </script>
 </body></html>
