@@ -14,7 +14,7 @@ try:
 except Exception:
     old = {}
 if old.get("at") == s.get("at") and old.get("items") == items:
-    print("Same copy as before:", s.get("at")); sys.exit(0)
+    print("Same copy as before:", s.get("at"), "(time of check updated)")
 out = {"at": s.get("at", ""), "saved": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%MZ"), "items": items}
 json.dump(out, open(dst, "w"), ensure_ascii=False, separators=(",", ":"))
 print("Saved:", s.get("at"), "|", len(items), "machines |", sum(1 for k, v in items if v.get("det")), "with Data Base row")
