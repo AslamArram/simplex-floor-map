@@ -565,7 +565,7 @@ let liveGot=false,copyAt=""; // owner 7 Dec: the sheet script can take minutes; 
 async function refresh(){
   if(inFlight)return;inFlight=true;
   try{const v=await feed();liveGot=true;const ch=applyLive(v&&v.live,v&&v.techs);if(!applySheet(v&&v.grid)&&ch)render();setSync("Live · "+hhmm(new Date()))}
-  catch(e){setSync(copyAt&&!liveGot?"Sheet slow, showing copy of "+copyAt:"Sheet unreachable, showing last copy",1)}
+  catch(e){setSync(copyAt&&!liveGot?"Sheet slow, showing saved copy":"Sheet unreachable, showing last copy",1)}
   finally{inFlight=false}
 }
 const COPY_BASES=["","https://raw.githubusercontent.com/AslamArram/simplex-floor-map/claude/project-thread-2m82ai/"];
@@ -574,7 +574,7 @@ async function loadFileFeed(){
   const f=await fileJson("feed.json");if(!f||!f.data||liveGot)return;
   const d=new Date(f.saved||0);copyAt=isNaN(d)?"":(d.toDateString()===new Date().toDateString()?"":d.toLocaleDateString("en-GB",{day:"numeric",month:"short"})+" ")+hhmm(d);
   const ch=applyLive(f.data.live,f.data.techs);if(!applySheet(f.data.grid)&&ch)render();
-  if(!liveGot)setSync("Copy of "+copyAt+" · getting live…");
+  if(!liveGot)setSync("Saved copy · getting live…");
 }
 const fetchHistory=(type,key)=>{const s=snapHist(key);return s?Promise.resolve(s):feed({q:"hist",type,key})};
 const fetchDetails=(tabs,key)=>{const s=snapDet(tabs,key);return s?Promise.resolve(s.v):feed({q:"det",key,tabs:[].concat(tabs||[]).join("|")})};
