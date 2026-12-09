@@ -7,6 +7,11 @@ on:
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Read the details copy now even if snap.json is recent"
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -30,7 +35,7 @@ jobs:
           rm -f new.json
       - name: Details copy (snap.json), every 2 hours
         run: |
-          if python3 -c "import json,sys,datetime as d;s=json.load(open('snap.json'))['saved'];a=d.datetime.utcnow()-d.datetime.strptime(s,'%Y-%m-%dT%H:%MZ');sys.exit(0 if a.total_seconds()<110*60 else 1)" 2>/dev/null; then echo "snap.json is recent"; exit 0; fi
+          if [ "${{ inputs.force }}" != "true" ] && python3 -c "import json,sys,datetime as d;s=json.load(open('snap.json'))['saved'];a=d.datetime.utcnow()-d.datetime.strptime(s,'%Y-%m-%dT%H:%MZ');sys.exit(0 if a.total_seconds()<110*60 else 1)" 2>/dev/null; then echo "snap.json is recent"; exit 0; fi
           U="https://script.google.com/macros/s/AKfycbwcMeMoJZzzFdJTRxATy9j-GjM-ypFolSZI4OkktqorjJHOBwvNjxptSxPeCXmOAVw/exec?page=data&q=snap"
           for i in 1 2 3; do
             if curl -sSL --max-time 240 -o new.json "$U" && python3 tools_check.py new.json snap.json; then break; fi
