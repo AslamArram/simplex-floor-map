@@ -13,8 +13,8 @@ try:
     old = json.load(open(dst))
 except Exception:
     old = {}
-if old.get("at") == s.get("at") and old.get("items") == items:
+if old.get("at") == s.get("at") and old.get("items") == items and old.get("late") == s.get("late"):
     print("Same copy as before:", s.get("at"), "(time of check updated)")
-out = {"at": s.get("at", ""), "saved": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%MZ"), "items": items}
+out = {"at": s.get("at", ""), "saved": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%MZ"), "items": items, "late": s.get("late")}
 json.dump(out, open(dst, "w"), ensure_ascii=False, separators=(",", ":"))
 print("Saved:", s.get("at"), "|", len(items), "machines |", sum(1 for k, v in items if v.get("det")), "with Data Base row")

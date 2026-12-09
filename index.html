@@ -94,6 +94,8 @@ button:focus-visible,.card:focus-visible,.cell:focus-visible{outline:2px solid v
 @media (prefers-reduced-motion:reduce){.card{transition:none}}
 .card .info{flex:none;width:18px;height:18px;padding:0;border-radius:50%;font:600 .62rem/16px var(--mono);text-align:center;color:var(--cc);border-color:color-mix(in srgb,var(--cc) 35%,transparent);background:transparent}
 .card .info:hover{background:color-mix(in srgb,var(--cc) 12%,transparent)}
+.lrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:left;padding:8px 10px;margin:6px 0;border-radius:10px}
+.lrow b{font-size:.95rem}.lrow .r{text-align:right;white-space:nowrap}.lrow .bad{color:#e5484d;font-weight:600}.lrow small{grid-column:1/-1;color:var(--muted)}
 .mdlg{overflow:auto;border:1px solid var(--line);border-radius:12px;padding:0;background:var(--floor);color:var(--ink);width:min(520px,calc(100vw - 32px));max-height:80vh;box-shadow:0 18px 50px rgba(0,0,0,.18)}
 .mdlg::backdrop{background:rgba(0,0,0,.25)}
 .mdlg header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--floor)}
@@ -212,6 +214,7 @@ h1{background:linear-gradient(90deg,#fff,#a5b4fc);-webkit-background-clip:text;c
   <span class="tag sync" id="sync">Loading…</span>
   <button id="savebtn" class="savebtn" type="button" disabled>Saved</button>
   <button id="refbtn" type="button" title="Read the latest data from the sheet now">Refresh</button>
+  <button id="latebtn" type="button" title="Machines late or due in the next 30 days">Late &amp; upcoming</button>
   <input id="search" class="search" type="search" placeholder="Find machine code…" autocomplete="off" aria-label="Find machine code"><span class="note" id="searchcnt"></span>
   <span class="note">Not to scale. View only. Live from the Work Orders sheet (checked every 30 s); <span id="livenote">A / E / D % and dates copied 27 Nov 2026.</span><span class="editnote"> Drag a card, or tap a card then tap a column.</span></span>
 </div>
@@ -491,12 +494,38 @@ function dbFind(values,key){ // values = the tab from A1; returns the first row 
 // Owner 6 Dec 2026: saved copy (snapshot) of durations, technicians and Data Base rows of every machine, read once from the
 // "Floor Map Data" tab (rebuilt every 4 hours), so Machine details opens at once. A machine missing from it is read live.
 let DSNAP=null;
-function snapSet(s){if(!s||!Array.isArray(s.items))return false;const m=new Map();
+function snapSet(s){if(s&&s.late)lateSet(s.late);if(!s||!Array.isArray(s.items))return false;const m=new Map();
   for(const [keys,d] of s.items)for(const k of [].concat(keys||[]))if(d&&!m.has(String(k).toUpperCase()))m.set(String(k).toUpperCase(),d);
   DSNAP={at:String(s.at||""),m};return true}
 const snapGet=key=>DSNAP?DSNAP.m.get(String(key||"").trim().toUpperCase())||null:null;
 const snapHist=key=>snapGet(key);
 const snapDet=(tabs,key)=>{const s=snapGet(key);return s&&("det" in s)&&(!s.det||[].concat(tabs).includes(s.det.tab))?{v:s.det}:null};
+// Owner 9 Dec 2026: "Late & upcoming" (same rules as the sheet's Report window > Late & upcoming), list made with the data refresh
+let LATE=null;
+function lateSet(x){if(!x||!Array.isArray(x.late))return;LATE=x;const b=document.getElementById("latebtn");if(b)b.textContent="Late & upcoming ("+x.late.length+")"}
+const lDays=s=>Math.round((new Date(s+"T00:00")-today)/864e5);
+function lateCard(x){const u=x.code.toUpperCase(),s=(x.stock||"").toUpperCase();return cards.find(c=>[c.code,c.wo,c.stock].some(v=>v&&(v.toUpperCase()===u||(s&&v.toUpperCase()===s))))}
+function lateRow(x,late){const d=lDays(x.due),k=lateCard(x);
+  const when=late?`<span class="bad">${-d} d late</span>`:`in ${d} d`;
+  const fc=x.arrived?(x.forecast?"forecast "+fmt(x.forecast):""):"not arrived";
+  return `<button type="button" class="lrow" data-lcode="${esc(k?k.code:"")}"><b>${esc(x.code)}${x.stock?` <span class="note">${esc(x.stock)}</span>`:""}</b><span class="r">due ${esc(fmt(x.due))} · ${when}</span>
+    <small>${esc(x.type)} · ${esc(x.now)} (${x.doneN}/6) · ${esc(fc)}${x.verdict?" · "+esc(x.verdict):""}${k&&k.loc?" · on map "+esc(k.loc):""}</small></button>`}
+async function openLate(){
+  mOpenFor="";document.getElementById("mtitle").textContent="Late & upcoming";
+  const mb=document.getElementById("mbody");
+  if(!LATE&&typeof fetchLate==="function"){mb.innerHTML='<p class="note">Reading…</p>';if(!mdlg.open)mdlg.showModal();try{lateSet(await fetchLate())}catch(e){}}
+  if(!LATE){document.getElementById("msub").textContent="";mb.innerHTML='<p class="note">Not ready yet. The list is made with the data refresh (every 4 hours, or Refresh on the sheet map).</p>';if(!mdlg.open)mdlg.showModal();return}
+  document.getElementById("msub").textContent="As of "+LATE.asOf;
+  const sl=typeof makeLateSlides==="function"?'<p><button type="button" id="lslides">Make slides</button> <span class="note" id="lslnote"></span></p>':"";
+  mb.innerHTML=sl+`<h3>Late (${LATE.late.length})</h3>`+(LATE.late.map(x=>lateRow(x,1)).join("")||'<p class="note">None.</p>')+
+    `<h3>Due in the next ${LATE.ahead} days (${LATE.upcoming.length})</h3>`+(LATE.upcoming.map(x=>lateRow(x,0)).join("")||'<p class="note">None.</p>')+
+    '<p class="note">Late = due date passed, not packaged. Forecast = today + typical days of the stages left. Same rules as Report window &gt; Late &amp; upcoming.</p>';
+  mb.querySelectorAll("[data-lcode]").forEach(b=>b.onclick=()=>{if(b.dataset.lcode)openDetails(b.dataset.lcode)});
+  const lb=document.getElementById("lslides");if(lb)lb.onclick=async()=>{const n=document.getElementById("lslnote");lb.disabled=true;n.textContent="Building the deck, about a minute…";
+    try{const r=await makeLateSlides();n.innerHTML=r&&r.url&&/^https:\/\//.test(r.url)?`<a href="${esc(r.url)}" target="_blank">Open slides</a>`:"Done, but no link came back."}catch(e){n.textContent="Not made: "+((e&&e.message)||e)}lb.disabled=false};
+  if(!mdlg.open)mdlg.showModal();
+}
+document.getElementById("latebtn").onclick=()=>openLate();
 const mdlg=document.getElementById("mdlg");let mOpenFor="";
 document.getElementById("mclose").onclick=()=>mdlg.close();
 mdlg.addEventListener("click",e=>{if(e.target===mdlg)mdlg.close()});
