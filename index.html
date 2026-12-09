@@ -513,7 +513,7 @@ function lateRow(x,late){const d=lDays(x.due),k=lateCard(x);
 async function openLate(){
   mOpenFor="";document.getElementById("mtitle").textContent="Late & upcoming";
   const mb=document.getElementById("mbody");
-  if(!LATE&&typeof fetchLate==="function"){mb.innerHTML='<p class="note">Reading…</p>';if(!mdlg.open)mdlg.showModal();try{lateSet(await fetchLate())}catch(e){}}
+  if(!LATE&&typeof fetchLate==="function"){mb.innerHTML='<p class="note">Making the list… (up to a minute)</p>';if(!mdlg.open)mdlg.showModal();try{lateSet(await fetchLate())}catch(e){}}
   if(!LATE){document.getElementById("msub").textContent="";mb.innerHTML='<p class="note">Not ready yet. The list is made with the data refresh (every 4 hours, or Refresh on the sheet map).</p>';if(!mdlg.open)mdlg.showModal();return}
   document.getElementById("msub").textContent="As of "+LATE.asOf;
   const sl=typeof makeLateSlides==="function"?'<p><button type="button" id="lslides">Make slides</button> <span class="note" id="lslnote"></span></p>':"";
@@ -605,6 +605,7 @@ async function loadFileFeed(){
   const ch=applyLive(f.data.live,f.data.techs);if(!applySheet(f.data.grid)&&ch)render();
   if(!liveGot)setSync("Saved copy · getting live…");
 }
+const fetchLate=()=>feed({q:"late"}); // owner 9 Dec: made on request when the saved copy has no list yet
 const fetchHistory=(type,key)=>{const s=snapHist(key);return s?Promise.resolve(s):feed({q:"hist",type,key})};
 const fetchDetails=(tabs,key)=>{const s=snapDet(tabs,key);return s?Promise.resolve(s.v):feed({q:"det",key,tabs:[].concat(tabs||[]).join("|")})};
 // owner 6 Dec: saved copy of all machine details; kept in this browser too, so it is ready the moment the page opens
