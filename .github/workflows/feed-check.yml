@@ -28,6 +28,7 @@ jobs:
           await p.goto('https://aslamarram.github.io/simplex-floor-map/?x='+Date.now(),{waitUntil:'load'});await p.waitForTimeout(6000);
           console.log('TAG:',await p.evaluate(()=>document.getElementById('sync').textContent));
           console.log('HAS FEED CODE:',await p.evaluate(()=>typeof feed==='function'),'| A9:',await p.evaluate(()=>cards.filter(c=>c.loc==='A9').map(c=>c.code).join(',')),'| A4:',await p.evaluate(()=>cards.filter(c=>c.loc==='A4').map(c=>c.code).join(',')));
+          console.log('INSTALL:',JSON.stringify(await p.evaluate(async()=>{const m=await fetch('manifest.webmanifest').then(r=>r.ok?r.json():null).catch(()=>null);const r=await navigator.serviceWorker.getRegistration().catch(()=>null);return{manifest:!!(m&&m.icons&&m.icons.length),sw:!!r}})));
           console.log('SNAP LOADED:',await p.evaluate(()=>typeof snapGet==='function'&&!!DSNAP&&DSNAP.m.size));
           const c0=await p.evaluate(()=>{const k=cards.find(c=>snapGet(dbKey(c)));return k&&k.code});const t0=Date.now();
           if(c0){await p.evaluate(c=>openDetails(c),c0);await p.waitForTimeout(300);console.log('DETAILS',c0,'after 0.3 s:',(await p.evaluate(()=>document.getElementById('mbody').innerText)).replace(/\s+/g,' ').slice(0,300))}
