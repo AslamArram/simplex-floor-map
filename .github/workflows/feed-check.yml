@@ -16,6 +16,7 @@ jobs:
           curl -sSL -o body.txt -H "Origin: https://aslamarram.github.io" "$U"
           python3 -c "import json;d=json.load(open('body.txt'));g=(d.get('data') or {}).get('grid') or [];print('ok=',d.get('ok'),'|',g[0][4] if g else '')"
           for q in "" "&q=hist&type=R&key=26093RMC" "&q=snap"; do curl -sSL -o /dev/null -w "time [$q] %{time_total}s\n" "$U$q"; done
+          curl -sSL -o late.txt "$U&q=late"; python3 -c "import json;d=json.load(open('late.txt'));x=d.get('data') or {};print('LATE ok=',d.get('ok'),d.get('error',''),'| asOf',x.get('asOf'),'| late',len(x.get('late') or []),'| upcoming',len(x.get('upcoming') or []))"
           curl -sSL -o snap.txt -w "snap %{time_total}s %{size_download} bytes\n" "$U&q=snap"
           python3 -c "import json;d=json.load(open('snap.txt'));s=d.get('data') or {};it=s.get('items') or [];print('snap ok=',d.get('ok'),d.get('error',''),'|',s.get('at'),'| items',len(it),'| with Data Base row',sum(1 for k,v in it if v.get('det')))"
       - name: Page in a browser
