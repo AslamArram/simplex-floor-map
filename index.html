@@ -75,6 +75,8 @@ h1{font-family:var(--display);font-weight:700;font-size:1.8rem;margin:0;letter-s
 .retouch{min-height:100px;--zc:var(--accent)}
 .hotpress{min-height:100px;--zc:var(--plain)}
 .preasm{min-height:100px;--zc:var(--fiber);order:-1}
+.delivered{min-height:70px;--zc:var(--plain)}
+.delivered .dlshow{font-size:.66rem;padding:1px 9px;border-radius:99px;margin-left:6px;vertical-align:middle}
 .side{display:flex;flex-direction:column;gap:12px;min-width:0}
 .panel{background:var(--floor);border:1px solid var(--line);border-radius:10px;padding:14px;box-shadow:0 4px 18px rgba(0,0,0,.04)}
 .panel h2{font-family:var(--display);font-size:1.1rem;margin:0 0 6px}
@@ -226,6 +228,7 @@ h1{background:linear-gradient(90deg,#fff,#a5b4fc);-webkit-background-clip:text;c
     <div class="cell store" id="store" data-loc="S" tabindex="0"><b>Storage <span id="storecnt"></span></b><div class="cards" id="storecards"></div><span class="note" id="storeempty">Drop a card here to store it. The storage date is set on drop.</span></div>
     <div class="cell retouch" id="retouch" data-loc="R" tabindex="0"><b>Retouch <span id="retcnt"></span></b><div class="cards" id="retcards"></div><span class="note" id="retempty">Machines at the final stage, before packaging.</span></div>
     <div class="cell hotpress" id="hotpress" data-loc="HP" tabindex="0"><b>Hot Press <span id="hpcnt"></span></b><div class="cards" id="hpcards"></div><span class="note" id="hpempty">Hot Press machines on the floor.</span></div>
+    <div class="cell delivered" id="delivered" data-loc="DL" tabindex="0"><b>Delivered <span id="dlcnt"></span><button type="button" class="dlshow" id="dlshow" hidden>Show</button></b><div class="cards" id="dlcards"></div><span class="note" id="dlempty">Drop a card here when the machine has left the factory. It is hidden from the map.</span></div>
     <div class="cell preasm" id="preasm" data-loc="P" tabindex="0"><b>Pre-Assembly work center <span id="precnt"></span></b><div class="cards" id="precards"></div><span class="note" id="preempty">Machines in pre-assembly.</span></div>
     </div>
   </div>
@@ -335,10 +338,13 @@ function cardEl(k){
   return e;
 }
 
+// Owner 12 Dec 2026: Delivered area (sheet G14). Its cards are kept but hidden; "Show" lists them so a wrong drop can be moved back.
+let showDL=false;
 function render(){
   document.querySelectorAll(".cell .cards").forEach(c=>c.innerHTML="");
-  tray.innerHTML="";let free=0;
+  tray.innerHTML="";let free=0,dl=0;
   cards.forEach(k=>{
+    if(k.loc==="DL"){dl++;if(!showDL)return}
     const box=k.loc&&document.querySelector(`.cell[data-loc="${k.loc}"] .cards`);
     if(box)box.appendChild(cardEl(k));else{k.loc="";tray.appendChild(cardEl(k));free++}
   });
@@ -353,6 +359,8 @@ function render(){
   document.getElementById("retempty").hidden=rc>0;document.getElementById("retcnt").textContent=rc?`(${rc})`:"";
   const hc=document.querySelectorAll("#hpcards .card").length;
   document.getElementById("hpempty").hidden=hc>0;document.getElementById("hpcnt").textContent=hc?`(${hc})`:"";
+  document.getElementById("dlcnt").textContent=dl?`(${dl})`:"";document.getElementById("dlempty").hidden=showDL&&dl>0;
+  const dsb=document.getElementById("dlshow");dsb.hidden=!dl;dsb.textContent=showDL?"Hide":"Show";
   document.getElementById("cnt").textContent=`(${free})`;
   applySearch();
   showDetail();
@@ -367,7 +375,7 @@ function showDetail(){
   d.innerHTML=`<dl><dt>Code</dt><dd>${k.code}</dd><dt>Type</dt><dd>${TYPES[k.type][0]}</dd>${specs}
   <dt>Stage</dt><dd>${stage(k)}</dd><dt>Assembly</dt><dd>${k.a??"–"}%</dd><dt>Electricity</dt><dd>${k.e??"–"}%</dd><dt>Delivery</dt><dd>${k.d??"–"}%</dd>
   ${k.stock?`<dt>Stock code</dt><dd>${k.stock}</dd><dt>Head / Shoulders</dt><dd>${k.head?"Yes":"No"} / ${k.shoulders?"Yes":"No"}</dd>`:""}${k.wo?`<dt>Work order code</dt><dd>${k.wo}</dd>`:""}<dt>Arrival</dt><dd>${k.arr?fmt(k.arr):"Not arrived"}</dd><dt>Due</dt><dd>${k.due?fmt(k.due):nl}</dd><dt>Delayed</dt><dd>${lateDays(k)?lateDays(k)+" days":"On time"}</dd>${k.stored?`<dt>Stored</dt><dd>${fmt(k.stored)}</dd>`:""}<dt>Days in factory</dt><dd>${inFactory(k)??"–"}</dd><dt>Technicians</dt><dd>${k.techs&&k.techs.length?k.techs.map(t=>esc(t[0])+": "+t[1]+" d").join("<br>"):nl}</dd>
-  <dt>Location</dt><dd>${k.loc==="S"?"Storage":k.loc==="R"?"Retouch":k.loc==="P"?"Pre-Assembly work center":k.loc==="HP"?"Hot Press area":k.loc||"Not placed"}</dd></dl>
+  <dt>Location</dt><dd>${k.loc==="S"?"Storage":k.loc==="R"?"Retouch":k.loc==="P"?"Pre-Assembly work center":k.loc==="HP"?"Hot Press area":k.loc==="DL"?"Delivered (hidden from the map)":k.loc||"Not placed"}</dd></dl>
   <p><button type="button" id="mdetails">Machine details</button>${k.loc?' <button type="button" id="unplace">Move to Not placed</button>':""}</p><p class="note editnote">Tap a column cell to move it there.</p>`;
   const u=document.getElementById("unplace");if(u)u.onclick=()=>place(k.code,"");
   document.getElementById("mdetails").onclick=()=>openDetails(k.code);
@@ -389,6 +397,7 @@ document.addEventListener("click",e=>{
   const ib=e.target.closest(".info");if(ib){e.stopPropagation();openDetails(ib.dataset.info);return}
   const tb=e.target.closest(".techbtn");if(tb){e.stopPropagation();const c=tb.dataset.tech;techOpen.has(c)?techOpen.delete(c):techOpen.add(c);render();return}
   if(e.target.closest("#mdlg"))return;
+  if(e.target.closest("#dlshow")){showDL=!showDL;render();return}
   const c=e.target.closest(".card");
   if(c){selected=selected===c.dataset.code?null:c.dataset.code;render();return}
   const t=e.target.closest(".cell,.tray");
@@ -403,13 +412,14 @@ const searchEl=document.getElementById("search");
 // ---- Phone view (owner 2 Dec 2026): mini map + machine list, view page only ----
 const PHONE_ON=true; // owner approves the phone design before it goes live
 let pSel=null; // selected block / area; null = late machines
-const PAREAS=[["P","Pre-Assembly"],["S","Storage"],["R","Retouch"],["HP","Hot Press"],["_","Not placed"]];
-const locName=l=>({P:"Pre-Assembly",S:"Storage",R:"Retouch",HP:"Hot Press","":"Not placed"})[l]??l;
+const PAREAS=[["P","Pre-Assembly"],["S","Storage"],["R","Retouch"],["HP","Hot Press"],["_","Not placed"],["DL","Delivered"]];
+const locName=l=>({P:"Pre-Assembly",S:"Storage",R:"Retouch",HP:"Hot Press",DL:"Delivered","":"Not placed"})[l]??l;
 function renderPhone(){
   const ph=document.getElementById("phone");if(!ph)return;
   const on=PHONE_ON&&VIEW&&matchMedia("(max-width:700px)").matches;ph.hidden=!on;document.body.classList.toggle("phone",on);if(!on)return;
-  const at=l=>cards.filter(k=>k.loc===(l==="_"?"":l)), lateN=cards.filter(k=>lateDays(k)>0).length;
-  let h=`<div class="psum"><span>${cards.length} machines</span>${lateN?`<span class="bad">${lateN} late</span>`:""}<span>${cards.filter(k=>!k.loc).length} not placed</span></div>`;
+  const cs=cards.filter(k=>k.loc!=="DL"); // delivered machines are off the map
+  const at=l=>cards.filter(k=>k.loc===(l==="_"?"":l)), lateN=cs.filter(k=>lateDays(k)>0).length;
+  let h=`<div class="psum"><span>${cs.length} machines</span>${lateN?`<span class="bad">${lateN} late</span>`:""}<span>${cs.filter(k=>!k.loc).length} not placed</span></div>`;
   h+='<div class="pm"><div></div><div class="ph">C</div><div class="ph">B</div><div class="ph">A</div>';
   COLS.forEach(c=>{h+=`<div class="pn">${c}</div>`;["C","B","A"].forEach(l=>{const loc=l+c;if(!validLoc(loc)){h+="<div></div>";return}
     const ks=at(loc),zc=zone(l,c)[1];
@@ -417,9 +427,9 @@ function renderPhone(){
   h+='</div><div class="pas">'+PAREAS.map(([l,n])=>`<button type="button" class="pa${pSel===l?" on":""}" data-ploc="${l}">${n}<b>${at(l).length}</b></button>`).join("")+"</div>";
   const q=searchEl.value.trim().toUpperCase();
   let list,title;
-  if(q){list=cards.filter(k=>[k.code,k.wo,k.stock].some(v=>String(v||"").toUpperCase().includes(q)));title=`Search “${esc(searchEl.value.trim())}”`}
+  if(q){list=cs.filter(k=>[k.code,k.wo,k.stock].some(v=>String(v||"").toUpperCase().includes(q)));title=`Search “${esc(searchEl.value.trim())}”`}
   else if(pSel!=null){list=at(pSel);title=pSel.length<=3&&/\d/.test(pSel)?`Block ${pSel}`:locName(pSel==="_"?"":pSel)}
-  else{list=cards.filter(k=>lateDays(k)>0).sort((a,b)=>lateDays(b)-lateDays(a));title="Late machines"}
+  else{list=cs.filter(k=>lateDays(k)>0).sort((a,b)=>lateDays(b)-lateDays(a));title="Late machines"}
   h+=`<div class="plt">${title}<small>${list.length} · tap a block above</small></div><div class="pl">`;
   h+=list.length?list.map(k=>{const [tn,tc]=TYPES[k.type],ld=lateDays(k),mb=v=>`<i><s style="width:${v||0}%"></s></i>`;
     return `<button type="button" class="pr" data-pcode="${esc(k.code)}" style="--cc:var(${tc})">${PHOTO[k.type]?`<img src="${PHOTO[k.type]}" alt="" loading="lazy" onerror="this.remove()">`:`<span class="pi">${tn}</span>`}
@@ -459,8 +469,13 @@ document.getElementById("reset").onclick=()=>{pending=[];updSave();cards=fresh()
 
 
 // Owner 1 Dec: card A / E / D % and dates live from the Work Order tabs (server fmLive_), matched by card code or work order code.
+// Owner 12 Dec 2026: a machine with an exit date in the delivery file (Delivery Dates tab, column K) has left: hidden from the map
+const OUT=new Set();
+const isOut=k=>[k.code,k.wo,k.stock].some(x=>x&&OUT.has(String(x).toUpperCase()));
 function applyLive(live,techs){
   if(!live&&!techs)return false;let ch=false;
+  if(live)for(const r of Object.values(live))if(r&&r.out)[r.wo,r.stock].forEach(x=>{if(x)OUT.add(String(x).toUpperCase())});
+  if(OUT.size){const n0=cards.length;cards=cards.filter(k=>!isOut(k));if(cards.length!==n0)ch=true}
   if(techs)for(const k of cards){const t=techs[String(k.wo||k.code).toUpperCase()]||techs[String(k.code).toUpperCase()]||null;
     if(JSON.stringify(t)!==JSON.stringify(k.techs||null)){k.techs=t;ch=true}}
   live=live||{};
@@ -476,7 +491,7 @@ function applyLive(live,techs){
   for(const k of cards){const r=live[String(k.code).toUpperCase()]||(k.wo&&live[String(k.wo).toUpperCase()]);if(!r)continue;
     for(const f of ["a","e","d","arr","due"])if(r[f]!==undefined&&k[f]!==r[f]){k[f]=r[f];ch=true}
     if(r.wo&&!k.wo){k.wo=r.wo;ch=true}}
-  const n=document.getElementById("livenote");if(n)n.textContent="A / E / D % and dates live from the Work Order tabs.";
+  const n=document.getElementById("livenote");if(n)n.textContent="A / E / D % and dates live from the Work Order tabs."+(OUT.size?" Machines with an exit date in the delivery file are hidden.":"");
   if(ch)save();return ch;
 }
 // Owner 30 Nov: "Machine details" button on each card, read from the Data Base tabs (header row 1, machine code in column B).
@@ -565,7 +580,7 @@ function renderHistory(h){
 }
 
 // ---- Public view-only page on GitHub Pages (owner 2 Dec 2026): reads the sheet script's read-only JSON feed (fmFeed_ in TabGroups.gs) ----
-const AREA_COL={1:"P",2:"S",3:"R",4:"",5:"HP"}, LANE_COL={1:"C",2:"B",3:"A"};
+const AREA_COL={1:"P",2:"S",3:"R",4:"",5:"HP",6:"DL"}, LANE_COL={1:"C",2:"B",3:"A"};
 const syncEl=document.getElementById("sync");
 const setSync=(t,bad)=>{syncEl.textContent=t;syncEl.classList.toggle("bad",!!bad)};
 const hhmm=d=>d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
@@ -579,7 +594,7 @@ function applySheet(values){
   for(const c in AREA_COL)for(const code of codesIn(ar[c]))if(!found.has(code.toUpperCase()))found.set(code.toUpperCase(),[code,AREA_COL[c]]);
   if(!found.size)return false;
   for(const k of cards){const f=found.get(k.code.toUpperCase());k.loc=f?f[1]:"";if(k.loc!=="S")delete k.stored;}
-  for(const [up,[code,loc]] of found)if(!cards.some(k=>k.code.toUpperCase()===up))
+  for(const [up,[code,loc]] of found)if(!OUT.has(up)&&!cards.some(k=>k.code.toUpperCase()===up))
     cards.push({code,loc,type:typeOf(code),a:null,e:null,d:null,wo:"",due:"",arr:"",size:"",stock:""});
   render();return true;
 }
