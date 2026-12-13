@@ -70,6 +70,9 @@ h1{font-family:var(--display);font-weight:700;font-size:1.8rem;margin:0;letter-s
 .card .tech{white-space:normal;margin-top:2px}
 .card .tech div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card .stored{font-size:.62rem;font-weight:600;color:var(--storage)}
+.card .ship{display:inline-block;margin-top:3px;font-size:.7rem;font-weight:700;padding:2px 8px;border-radius:6px;color:#1a1204;background:var(--accent)}
+.card .ship.past{color:#fff;background:var(--late)}
+.pship{font-weight:700;color:var(--accent)}
 .areas{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:22px}
 .store{min-height:100px;--zc:var(--storage)}
 .retouch{min-height:100px;--zc:var(--accent)}
@@ -327,13 +330,27 @@ function buildPlan(){
   });
 }
 
+// Owner 13 Dec 2026: this week's delivery day (A code from the "A Code Plan" tab), plainly on the card
+const wday=s=>new Date(s).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
+const shipPast=k=>!!(k.ship&&new Date(k.ship.date)<today);
+const shipTxt=k=>k.ship&&k.ship.date?`${shipPast(k)?"Delivery was":"Delivery"} ${wday(k.ship.date)} · ${esc(k.ship.a||"")}`:"";
+function shipFrom(values){ // rows of 'A Code Plan'!A:D (A Week start, C A code, D machine code); newest week only
+  const day=v=>{const s=String(v??"").trim();let m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);if(m)return new Date(+m[1],m[2]-1,+m[3]);m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s);return m?new Date(+m[3],m[2]-1,+m[1]):null};
+  const rows=(values||[]).slice(1).map(r=>({w:day(r[0]),a:String(r[2]||"").trim().toUpperCase(),c:String(r[3]||"").trim().toUpperCase()})).filter(r=>r.w&&/^A[1-6]$/.test(r.a)&&r.c);
+  const wk=Math.max(0,...rows.map(r=>r.w.getTime())),out={};
+  rows.forEach(r=>{if(r.w.getTime()!==wk)return;const d=new Date(r.w.getFullYear(),r.w.getMonth(),r.w.getDate()+(+r.a.slice(1))-1);
+    out[r.c]={a:r.a,date:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}});
+  return out;
+}
+function applyShip(map){let ch=false;for(const k of cards){const s=[k.wo,k.code,k.stock].map(x=>x&&map[String(x).toUpperCase()]).find(Boolean)||null;
+  if(JSON.stringify(s)!==JSON.stringify(k.ship||null)){if(s)k.ship=s;else delete k.ship;ch=true}}if(ch){save();render()}return ch}
 function cardEl(k){
   const [tn,tc]=TYPES[k.type];
   const e=document.createElement("div");e.className="card"+(selected===k.code?" sel":"");e.tabIndex=0;e.draggable=!VIEW;
   e.dataset.code=k.code;e.style.setProperty("--cc",`var(${tc})`);
   const bar=(l,v)=>`<div><span>${l} </span>${v==null?"–":v+"%"}<i><s style="width:${v||0}%"></s></i></div>`;
   e.innerHTML=`${PHOTO[k.type]?`<img class="pic" src="${PHOTO[k.type]}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:""}<div class="row"><span class="code">${k.code}</span><span class="type">${tn}${k.size?" "+k.size:""}</span><button type="button" class="info" data-info="${k.code}" title="Machine details" aria-label="Machine details">i</button></div>
-   <div class="stage"><b>${stage(k)}</b>${k.wo?" · "+k.wo:""}${k.stock&&k.stock!==k.code?" · "+k.stock:""}</div><div class="stage">${[k.arr?"Arr "+fmt(k.arr):"",k.due?"Due "+fmt(k.due)+(lateDays(k)?` <span class="late">${lateDays(k)}d late</span>`:""):"",inFactory(k)!=null?inFactory(k)+" d in factory":""].filter(x=>x).join(" · ")}</div>${k.techs&&k.techs.length?`<div class="techrow"><button type="button" class="techbtn" data-tech="${esc(k.code)}">Tech (${k.techs.length})</button></div>${techOpen.has(k.code)?`<div class="stage tech">${k.techs.map(t=>`<div><b>${t[1]}d</b> ${esc(t[0])}</div>`).join("")}</div>`:""}`:""}${k.loc==="S"?`<div class="stored">Stored ${k.stored?fmt(k.stored):"date unknown"}</div>`:""}
+   <div class="stage"><b>${stage(k)}</b>${k.wo?" · "+k.wo:""}${k.stock&&k.stock!==k.code?" · "+k.stock:""}</div><div class="stage">${[k.arr?"Arr "+fmt(k.arr):"",k.due?"Due "+fmt(k.due)+(lateDays(k)?` <span class="late">${lateDays(k)}d late</span>`:""):"",inFactory(k)!=null?inFactory(k)+" d in factory":""].filter(x=>x).join(" · ")}</div>${k.techs&&k.techs.length?`<div class="techrow"><button type="button" class="techbtn" data-tech="${esc(k.code)}">Tech (${k.techs.length})</button></div>${techOpen.has(k.code)?`<div class="stage tech">${k.techs.map(t=>`<div><b>${t[1]}d</b> ${esc(t[0])}</div>`).join("")}</div>`:""}`:""}${k.loc==="S"?`<div class="stored">Stored ${k.stored?fmt(k.stored):"date unknown"}</div>`:""}${shipTxt(k)?`<div class="ship${shipPast(k)?" past":""}">${shipTxt(k)}</div>`:""}
    <div class="bars">${bar("A",k.a)}${bar("E",k.e)}${bar("D",k.d)}</div>`;
   return e;
 }
@@ -375,7 +392,7 @@ function showDetail(){
   d.innerHTML=`<dl><dt>Code</dt><dd>${k.code}</dd><dt>Type</dt><dd>${TYPES[k.type][0]}</dd>${specs}
   <dt>Stage</dt><dd>${stage(k)}</dd><dt>Assembly</dt><dd>${k.a??"–"}%</dd><dt>Electricity</dt><dd>${k.e??"–"}%</dd><dt>Delivery</dt><dd>${k.d??"–"}%</dd>
   ${k.stock?`<dt>Stock code</dt><dd>${k.stock}</dd><dt>Head / Shoulders</dt><dd>${k.head?"Yes":"No"} / ${k.shoulders?"Yes":"No"}</dd>`:""}${k.wo?`<dt>Work order code</dt><dd>${k.wo}</dd>`:""}<dt>Arrival</dt><dd>${k.arr?fmt(k.arr):"Not arrived"}</dd><dt>Due</dt><dd>${k.due?fmt(k.due):nl}</dd><dt>Delayed</dt><dd>${lateDays(k)?lateDays(k)+" days":"On time"}</dd>${k.stored?`<dt>Stored</dt><dd>${fmt(k.stored)}</dd>`:""}<dt>Days in factory</dt><dd>${inFactory(k)??"–"}</dd><dt>Technicians</dt><dd>${k.techs&&k.techs.length?k.techs.map(t=>esc(t[0])+": "+t[1]+" d").join("<br>"):nl}</dd>
-  <dt>Location</dt><dd>${k.loc==="S"?"Storage":k.loc==="R"?"Retouch":k.loc==="P"?"Pre-Assembly work center":k.loc==="HP"?"Hot Press area":k.loc==="DL"?"Delivered (hidden from the map)":k.loc||"Not placed"}</dd></dl>
+  ${k.ship?`<dt>Delivery</dt><dd>${shipTxt(k)}</dd>`:""}<dt>Location</dt><dd>${k.loc==="S"?"Storage":k.loc==="R"?"Retouch":k.loc==="P"?"Pre-Assembly work center":k.loc==="HP"?"Hot Press area":k.loc==="DL"?"Delivered (hidden from the map)":k.loc||"Not placed"}</dd></dl>
   <p><button type="button" id="mdetails">Machine details</button>${k.loc?' <button type="button" id="unplace">Move to Not placed</button>':""}</p><p class="note editnote">Tap a column cell to move it there.</p>`;
   const u=document.getElementById("unplace");if(u)u.onclick=()=>place(k.code,"");
   document.getElementById("mdetails").onclick=()=>openDetails(k.code);
@@ -434,7 +451,7 @@ function renderPhone(){
   h+=list.length?list.map(k=>{const [tn,tc]=TYPES[k.type],ld=lateDays(k),mb=v=>`<i><s style="width:${v||0}%"></s></i>`;
     return `<button type="button" class="pr" data-pcode="${esc(k.code)}" style="--cc:var(${tc})">${PHOTO[k.type]?`<img src="${PHOTO[k.type]}" alt="" loading="lazy" onerror="this.remove()">`:`<span class="pi">${tn}</span>`}
       <span class="pt"><span class="pc">${esc(k.code)}<small>${k.loc?esc(locName(k.loc)):"Not placed"}</small></span>
-      <span class="ps" style="display:block">${stage(k)}${k.due?" · Due "+fmt(k.due):""}${ld?` · <em>${ld}d late</em>`:""}</span>
+      <span class="ps" style="display:block">${stage(k)}${k.due?" · Due "+fmt(k.due):""}${ld?` · <em>${ld}d late</em>`:""}</span>${shipTxt(k)?`<span class="ps pship" style="display:block">${shipTxt(k)}</span>`:""}
       <span class="pbar">${mb(k.a)}${mb(k.e)}${mb(k.d)}</span></span></button>`}).join(""):`<div class="pempty">No machines here.</div>`;
   ph.innerHTML=h+"</div>";
 }
@@ -490,7 +507,8 @@ function applyLive(live,techs){
   }
   for(const k of cards){const r=live[String(k.code).toUpperCase()]||(k.wo&&live[String(k.wo).toUpperCase()]);if(!r)continue;
     for(const f of ["a","e","d","arr","due"])if(r[f]!==undefined&&k[f]!==r[f]){k[f]=r[f];ch=true}
-    if(r.wo&&!k.wo){k.wo=r.wo;ch=true}}
+    if(r.wo&&!k.wo){k.wo=r.wo;ch=true}
+    const s=r.ship||null;if(JSON.stringify(s)!==JSON.stringify(k.ship||null)){if(s)k.ship=s;else delete k.ship;ch=true}}
   const n=document.getElementById("livenote");if(n)n.textContent="A / E / D % and dates live from the Work Order tabs."+(OUT.size?" Machines with an exit date in the delivery file are hidden.":"");
   if(ch)save();return ch;
 }
