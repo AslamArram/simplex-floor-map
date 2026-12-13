@@ -73,6 +73,7 @@ h1{font-family:var(--display);font-weight:700;font-size:1.8rem;margin:0;letter-s
 .card .ship{display:inline-block;margin-top:3px;font-size:.7rem;font-weight:700;padding:2px 8px;border-radius:6px;color:#1a1204;background:var(--accent)}
 .card .ship.past{color:#fff;background:var(--late)}
 .pship{font-weight:700;color:var(--accent)}
+.offer{margin:0 0 10px}.offer a{display:inline-block;font-weight:700;padding:6px 12px;border-radius:8px;border:1px solid var(--accent);color:var(--accent);text-decoration:none}
 .areas{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:22px}
 .store{min-height:100px;--zc:var(--storage)}
 .retouch{min-height:100px;--zc:var(--accent)}
@@ -344,6 +345,10 @@ function shipFrom(values){ // rows of 'A Code Plan'!A:D (A Week start, C A code,
 }
 function applyShip(map){let ch=false;for(const k of cards){const s=[k.wo,k.code,k.stock].map(x=>x&&map[String(x).toUpperCase()]).find(Boolean)||null;
   if(JSON.stringify(s)!==JSON.stringify(k.ship||null)){if(s)k.ship=s;else delete k.ship;ch=true}}if(ch){save();render()}return ch}
+// Owner 13 Dec 2026: technical offer link (Work Order "Technical Offer" column, filled from the العروض الفنية folder)
+const offerUrl=k=>/^https:\/\/drive\.google\.com\//.test(k.offer||"")?k.offer:"";
+function applyOffer(values){const m={};(values||[]).slice(1).forEach(r=>{const c=String(r[0]||"").trim().toUpperCase(),u=String(r[1]||"");if(c&&/^https:\/\/drive\.google\.com\//.test(u)&&!m[c])m[c]=u});
+  let ch=false;for(const k of cards){const u=[k.wo,k.code,k.stock].map(x=>x&&m[String(x).toUpperCase()]).find(Boolean)||"";if(u&&u!==k.offer){k.offer=u;ch=true}}if(ch){save();render()}}
 function cardEl(k){
   const [tn,tc]=TYPES[k.type];
   const e=document.createElement("div");e.className="card"+(selected===k.code?" sel":"");e.tabIndex=0;e.draggable=!VIEW;
@@ -392,7 +397,7 @@ function showDetail(){
   d.innerHTML=`<dl><dt>Code</dt><dd>${k.code}</dd><dt>Type</dt><dd>${TYPES[k.type][0]}</dd>${specs}
   <dt>Stage</dt><dd>${stage(k)}</dd><dt>Assembly</dt><dd>${k.a??"–"}%</dd><dt>Electricity</dt><dd>${k.e??"–"}%</dd><dt>Delivery</dt><dd>${k.d??"–"}%</dd>
   ${k.stock?`<dt>Stock code</dt><dd>${k.stock}</dd><dt>Head / Shoulders</dt><dd>${k.head?"Yes":"No"} / ${k.shoulders?"Yes":"No"}</dd>`:""}${k.wo?`<dt>Work order code</dt><dd>${k.wo}</dd>`:""}<dt>Arrival</dt><dd>${k.arr?fmt(k.arr):"Not arrived"}</dd><dt>Due</dt><dd>${k.due?fmt(k.due):nl}</dd><dt>Delayed</dt><dd>${lateDays(k)?lateDays(k)+" days":"On time"}</dd>${k.stored?`<dt>Stored</dt><dd>${fmt(k.stored)}</dd>`:""}<dt>Days in factory</dt><dd>${inFactory(k)??"–"}</dd><dt>Technicians</dt><dd>${k.techs&&k.techs.length?k.techs.map(t=>esc(t[0])+": "+t[1]+" d").join("<br>"):nl}</dd>
-  ${k.ship?`<dt>Delivery</dt><dd>${shipTxt(k)}</dd>`:""}<dt>Location</dt><dd>${k.loc==="S"?"Storage":k.loc==="R"?"Retouch":k.loc==="P"?"Pre-Assembly work center":k.loc==="HP"?"Hot Press area":k.loc==="DL"?"Delivered (hidden from the map)":k.loc||"Not placed"}</dd></dl>
+  ${k.ship?`<dt>Delivery</dt><dd>${shipTxt(k)}</dd>`:""}${offerUrl(k)?`<dt>Technical offer</dt><dd><a href="${esc(offerUrl(k))}" target="_blank" rel="noopener">Open offer ↗</a></dd>`:""}<dt>Location</dt><dd>${k.loc==="S"?"Storage":k.loc==="R"?"Retouch":k.loc==="P"?"Pre-Assembly work center":k.loc==="HP"?"Hot Press area":k.loc==="DL"?"Delivered (hidden from the map)":k.loc||"Not placed"}</dd></dl>
   <p><button type="button" id="mdetails">Machine details</button>${k.loc?' <button type="button" id="unplace">Move to Not placed</button>':""}</p><p class="note editnote">Tap a column cell to move it there.</p>`;
   const u=document.getElementById("unplace");if(u)u.onclick=()=>place(k.code,"");
   document.getElementById("mdetails").onclick=()=>openDetails(k.code);
@@ -506,7 +511,7 @@ function applyLive(live,techs){
     [r.wo,r.stock,show].forEach(x=>{if(x)have.add(String(x).toUpperCase())});ch=true;
   }
   for(const k of cards){const r=live[String(k.code).toUpperCase()]||(k.wo&&live[String(k.wo).toUpperCase()]);if(!r)continue;
-    for(const f of ["a","e","d","arr","due"])if(r[f]!==undefined&&k[f]!==r[f]){k[f]=r[f];ch=true}
+    for(const f of ["a","e","d","arr","due","offer"])if(r[f]!==undefined&&k[f]!==r[f]){k[f]=r[f];ch=true}
     if(r.wo&&!k.wo){k.wo=r.wo;ch=true}
     const s=r.ship||null;if(JSON.stringify(s)!==JSON.stringify(k.ship||null)){if(s)k.ship=s;else delete k.ship;ch=true}}
   const n=document.getElementById("livenote");if(n)n.textContent="A / E / D % and dates live from the Work Order tabs."+(OUT.size?" Machines with an exit date in the delivery file are hidden.":"");
@@ -567,7 +572,7 @@ async function openDetails(code){
   const tabs=DB_TABS[k.type]||DB_ALL,key=dbKey(k),mb=document.getElementById("mbody");mOpenFor=code;
   document.getElementById("mtitle").textContent=k.code;
   document.getElementById("msub").textContent=k.wo&&k.wo!==k.code?"Work order "+k.wo:"";
-  mb.innerHTML='<div id="mhist"><p class="note">Reading durations and technicians…</p></div><div id="mdb"><p class="note">Reading the Data Base tab…</p></div><div id="msnap"></div>';
+  mb.innerHTML=(offerUrl(k)?`<p class="offer"><a href="${esc(offerUrl(k))}" target="_blank" rel="noopener">Technical offer ↗</a></p>`:"")+'<div id="mhist"><p class="note">Reading durations and technicians…</p></div><div id="mdb"><p class="note">Reading the Data Base tab…</p></div><div id="msnap"></div>';
   if(snapGet(key)&&DSNAP.at)document.getElementById("msnap").innerHTML=`<p class="note">Saved copy · ${esc(DSNAP.at.replace(/ · \d+ s$/,""))} (new copy every 4 hours)</p>`;
   if(!mdlg.open)mdlg.showModal();
   const er=e=>esc((e&&(e.message||e.code))||"error");
