@@ -42,7 +42,8 @@ h1{font-family:var(--display);font-weight:700;font-size:1.8rem;margin:0;letter-s
 .card:hover{transform:translateY(-1px);box-shadow:0 6px 16px color-mix(in srgb,var(--cc) 22%,transparent)}
 .card.sel{outline:2px solid var(--sel);outline-offset:1px}
 .card .row{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.card .code{font-family:var(--display);font-weight:700;font-size:.95rem;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .code{font-family:var(--display);font-weight:700;font-size:.95rem;letter-spacing:.03em;white-space:normal;min-width:0}
+.card .code .cn,.pr .pc .cn{white-space:nowrap}.cdot{opacity:.55}
 .card .type{font-size:.58rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--cc);background:color-mix(in srgb,var(--cc) 12%,transparent);padding:1px 6px;border-radius:99px;flex:none}
 .card .stage{font-size:.64rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card .stage b{color:var(--ink);font-weight:600}
@@ -72,7 +73,7 @@ h1{font-family:var(--display);font-weight:700;font-size:1.8rem;margin:0;letter-s
 .card .stored{font-size:.62rem;font-weight:600;color:var(--storage)}
 .card .ship{display:inline-block;margin-top:3px;font-size:.7rem;font-weight:700;padding:2px 8px;border-radius:6px;color:#1a1204;background:var(--accent)}
 .card .ship.past{color:#fff;background:var(--late)}
-.pship{font-weight:700;color:var(--accent)}
+.pship,.pr .ps.pship{font-weight:700;color:var(--accent)}
 .offer{margin:0 0 10px}.offer a{display:inline-block;font-weight:700;padding:6px 12px;border-radius:8px;border:1px solid var(--accent);color:var(--accent);text-decoration:none}
 .areas{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:22px}
 .store{min-height:100px;--zc:var(--storage)}
@@ -164,7 +165,7 @@ button:focus-visible,.card:focus-visible,.cell:focus-visible{outline:2px solid v
   .cell.dense .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
   .card{border-radius:14px;padding:12px 14px;font-size:.85rem;box-shadow:0 2px 10px rgba(0,0,0,.05)}
   .card .row{flex-wrap:wrap;row-gap:4px}
-  .card .code{font-size:1.3rem;white-space:nowrap;overflow:visible}
+  .card .code{font-size:1.3rem;white-space:normal;overflow:visible}
   .card .row{padding-right:38px}
   .card .row .info{position:absolute;top:10px;right:10px}
   .card .pic{position:static;opacity:1;float:left;width:92px;height:72px;margin:0 12px 6px 0;object-fit:contain;border-radius:10px;background:radial-gradient(ellipse at center,color-mix(in srgb,var(--cc) 12%,transparent),transparent 70%)}
@@ -349,13 +350,16 @@ function applyShip(map){let ch=false;for(const k of cards){const s=[k.wo,k.code,
 const offerUrl=k=>/^https:\/\/drive\.google\.com\//.test(k.offer||"")?k.offer:"";
 function applyOffer(values){const m={};(values||[]).slice(1).forEach(r=>{const c=String(r[0]||"").trim().toUpperCase(),u=String(r[1]||"");if(c&&/^https:\/\/drive\.google\.com\//.test(u)&&!m[c])m[c]=u});
   let ch=false;for(const k of cards){const u=[k.wo,k.code,k.stock].map(x=>x&&m[String(x).toUpperCase()]).find(Boolean)||"";if(u&&u!==k.offer){k.offer=u;ch=true}}if(ch){save();render()}}
+// Owner 13 Dec 2026 (card "Same size"): stock code and machine code side by side in the card title, stock code first
+const titleCodes=k=>{const st=k.stock&&k.stock!==k.code?k.stock:"";return st?[st,k.code]:[k.code,k.wo&&k.wo!==k.code?k.wo:""]};
+const titleHtml=k=>titleCodes(k).filter(Boolean).map(x=>`<span class="cn">${esc(x)}</span>`).join('<span class="cdot"> · </span>');
 function cardEl(k){
   const [tn,tc]=TYPES[k.type];
   const e=document.createElement("div");e.className="card"+(selected===k.code?" sel":"");e.tabIndex=0;e.draggable=!VIEW;
   e.dataset.code=k.code;e.style.setProperty("--cc",`var(${tc})`);
   const bar=(l,v)=>`<div><span>${l} </span>${v==null?"–":v+"%"}<i><s style="width:${v||0}%"></s></i></div>`;
-  e.innerHTML=`${PHOTO[k.type]?`<img class="pic" src="${PHOTO[k.type]}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:""}<div class="row"><span class="code">${k.code}</span><span class="type">${tn}${k.size?" "+k.size:""}</span><button type="button" class="info" data-info="${k.code}" title="Machine details" aria-label="Machine details">i</button></div>
-   <div class="stage"><b>${stage(k)}</b>${k.wo?" · "+k.wo:""}${k.stock&&k.stock!==k.code?" · "+k.stock:""}</div><div class="stage">${[k.arr?"Arr "+fmt(k.arr):"",k.due?"Due "+fmt(k.due)+(lateDays(k)?` <span class="late">${lateDays(k)}d late</span>`:""):"",inFactory(k)!=null?inFactory(k)+" d in factory":""].filter(x=>x).join(" · ")}</div>${k.techs&&k.techs.length?`<div class="techrow"><button type="button" class="techbtn" data-tech="${esc(k.code)}">Tech (${k.techs.length})</button></div>${techOpen.has(k.code)?`<div class="stage tech">${k.techs.map(t=>`<div><b>${t[1]}d</b> ${esc(t[0])}</div>`).join("")}</div>`:""}`:""}${k.loc==="S"?`<div class="stored">Stored ${k.stored?fmt(k.stored):"date unknown"}</div>`:""}${shipTxt(k)?`<div class="ship${shipPast(k)?" past":""}">${shipTxt(k)}</div>`:""}
+  e.innerHTML=`${PHOTO[k.type]?`<img class="pic" src="${PHOTO[k.type]}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:""}<div class="row"><span class="code">${titleHtml(k)}</span><span class="type">${tn}${k.size?" "+k.size:""}</span><button type="button" class="info" data-info="${k.code}" title="Machine details" aria-label="Machine details">i</button></div>
+   <div class="stage"><b>${stage(k)}</b></div><div class="stage">${[k.arr?"Arr "+fmt(k.arr):"",k.due?"Due "+fmt(k.due)+(lateDays(k)?` <span class="late">${lateDays(k)}d late</span>`:""):"",inFactory(k)!=null?inFactory(k)+" d in factory":""].filter(x=>x).join(" · ")}</div>${k.techs&&k.techs.length?`<div class="techrow"><button type="button" class="techbtn" data-tech="${esc(k.code)}">Tech (${k.techs.length})</button></div>${techOpen.has(k.code)?`<div class="stage tech">${k.techs.map(t=>`<div><b>${t[1]}d</b> ${esc(t[0])}</div>`).join("")}</div>`:""}`:""}${k.loc==="S"?`<div class="stored">Stored ${k.stored?fmt(k.stored):"date unknown"}</div>`:""}${shipTxt(k)?`<div class="ship${shipPast(k)?" past":""}">${shipTxt(k)}</div>`:""}
    <div class="bars">${bar("A",k.a)}${bar("E",k.e)}${bar("D",k.d)}</div>`;
   return e;
 }
@@ -455,7 +459,7 @@ function renderPhone(){
   h+=`<div class="plt">${title}<small>${list.length} · tap a block above</small></div><div class="pl">`;
   h+=list.length?list.map(k=>{const [tn,tc]=TYPES[k.type],ld=lateDays(k),mb=v=>`<i><s style="width:${v||0}%"></s></i>`;
     return `<button type="button" class="pr" data-pcode="${esc(k.code)}" style="--cc:var(${tc})">${PHOTO[k.type]?`<img src="${PHOTO[k.type]}" alt="" loading="lazy" onerror="this.remove()">`:`<span class="pi">${tn}</span>`}
-      <span class="pt"><span class="pc">${esc(k.code)}<small>${k.loc?esc(locName(k.loc)):"Not placed"}</small></span>
+      <span class="pt"><span class="pc">${titleHtml(k)}<small>${k.loc?esc(locName(k.loc)):"Not placed"}</small></span>
       <span class="ps" style="display:block">${stage(k)}${k.due?" · Due "+fmt(k.due):""}${ld?` · <em>${ld}d late</em>`:""}</span>${shipTxt(k)?`<span class="ps pship" style="display:block">${shipTxt(k)}</span>`:""}
       <span class="pbar">${mb(k.a)}${mb(k.e)}${mb(k.d)}</span></span></button>`}).join(""):`<div class="pempty">No machines here.</div>`;
   ph.innerHTML=h+"</div>";
@@ -656,7 +660,7 @@ function refreshNow(){setSync("Refreshing…");refresh();loadFileSnap();}
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="06ee5c0eff";
+const FM_BUILD="f7a8e9ced6";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
