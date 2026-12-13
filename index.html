@@ -654,6 +654,13 @@ async function loadSnap(){try{const s=await feed({q:"snap"});if(snapSet(s)){live
 async function loadFileSnap(){const s=await fileJson("snap.json");if(s&&!liveSnap&&snapSet(s))try{localStorage.setItem("fmSnap1",JSON.stringify(s))}catch(e){}}
 function refreshNow(){setSync("Refreshing…");refresh();loadFileSnap();}
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
+// Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
+// Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
+const FM_BUILD="06ee5c0eff";
+async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
+  const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
+  if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
+setInterval(checkNewBuild,10*60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkNewBuild()});
 setSync("Connecting…");loadFileFeed();refresh();setInterval(refresh,30000);loadFileSnap();setInterval(loadFileSnap,30*60000);
 buildPlan();render();
 </script>
