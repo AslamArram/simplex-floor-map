@@ -14,7 +14,7 @@ jobs:
         run: |
           U="https://script.google.com/macros/s/AKfycbwcMeMoJZzzFdJTRxATy9j-GjM-ypFolSZI4OkktqorjJHOBwvNjxptSxPeCXmOAVw/exec?page=data"
           curl -sSL -o body.txt -H "Origin: https://aslamarram.github.io" "$U"
-          python3 -c "import json;d=json.load(open('body.txt'));g=(d.get('data') or {}).get('grid') or [];print('ok=',d.get('ok'),'|',g[0][4] if g else '')"
+          python3 -c "import json;d=json.load(open('body.txt'));g=(d.get('data') or {}).get('grid') or [];print('ok=',d.get('ok'),'|',g[0][4] if g else '');L=(d.get('data') or {}).get('live') or {};print('SHIP',sorted({(r.get('wo'),r['ship']['a'],r['ship']['date']) for r in L.values() if isinstance(r,dict) and r.get('ship')}));print('OUT',len({r.get('wo') for r in L.values() if isinstance(r,dict) and r.get('out')}))"
           for q in "" "&q=hist&type=R&key=26093RMC" "&q=snap"; do curl -sSL -o /dev/null -w "time [$q] %{time_total}s\n" "$U$q"; done
           curl -sSL -o late.txt "$U&q=late"; python3 -c "import json;d=json.load(open('late.txt'));x=d.get('data') or {};print('LATE ok=',d.get('ok'),d.get('error',''),'| asOf',x.get('asOf'),'| late',len(x.get('late') or []),'| upcoming',len(x.get('upcoming') or []))"
           curl -sSL -o snap.txt -w "snap %{time_total}s %{size_download} bytes\n" "$U&q=snap"
