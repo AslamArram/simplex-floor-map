@@ -42,8 +42,9 @@ h1{font-family:var(--display);font-weight:700;font-size:1.8rem;margin:0;letter-s
 .card:hover{transform:translateY(-1px);box-shadow:0 6px 16px color-mix(in srgb,var(--cc) 22%,transparent)}
 .card.sel{outline:2px solid var(--sel);outline-offset:1px}
 .card .row{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.card .code{font-family:var(--display);font-weight:700;font-size:.95rem;letter-spacing:.03em;white-space:normal;min-width:0}
-.card .code .cn,.pr .pc .cn{white-space:nowrap}.cdot{opacity:.55}
+.card .code{font-family:var(--display);font-weight:700;font-size:.95rem;letter-spacing:.03em;white-space:normal;min-width:0;overflow:hidden}
+.card .code .cn,.pr .pc .cn{white-space:nowrap}.cdot{opacity:.55;color:var(--ink)}
+.cn.cm{color:var(--ink)}.cn.cs{color:var(--accent)}
 .card .type{font-size:.58rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--cc);background:color-mix(in srgb,var(--cc) 12%,transparent);padding:1px 6px;border-radius:99px;flex:none}
 .card .stage{font-size:.64rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card .stage b{color:var(--ink);font-weight:600}
@@ -350,9 +351,13 @@ function applyShip(map){let ch=false;for(const k of cards){const s=[k.wo,k.code,
 const offerUrl=k=>/^https:\/\/drive\.google\.com\//.test(k.offer||"")?k.offer:"";
 function applyOffer(values){const m={};(values||[]).slice(1).forEach(r=>{const c=String(r[0]||"").trim().toUpperCase(),u=String(r[1]||"");if(c&&/^https:\/\/drive\.google\.com\//.test(u)&&!m[c])m[c]=u});
   let ch=false;for(const k of cards){const u=[k.wo,k.code,k.stock].map(x=>x&&m[String(x).toUpperCase()]).find(Boolean)||"";if(u&&u!==k.offer){k.offer=u;ch=true}}if(ch){save();render()}}
-// Owner 13 Dec 2026 (card "Same size"): stock code and machine code side by side in the card title, stock code first
-const titleCodes=k=>{const st=k.stock&&k.stock!==k.code?k.stock:"";return st?[st,k.code]:[k.code,k.wo&&k.wo!==k.code?k.wo:""]};
-const titleHtml=k=>titleCodes(k).filter(Boolean).map(x=>`<span class="cn">${esc(x)}</span>`).join('<span class="cdot"> · </span>');
+// Owner 13 Dec 2026: machine code and stock code side by side in the card title, same size, each in its own colour.
+// Router: machine code first, then stock code. CO2 / Marker (card code = stock code): stock code first, then machine code.
+const titleCodes=k=>{ // [[text,"m"|"s"], ...]  m = machine code, s = stock code
+  if(k.stock&&k.stock!==k.code)return[[k.code,"m"],[k.stock,"s"]];             // router with an R-S stock code
+  if(k.wo&&k.wo!==k.code)return[[k.code,"s"],[k.wo,"m"]];                     // CO2 / Marker: card code is the stock code
+  return[[k.code,"m"]]};
+const titleHtml=k=>titleCodes(k).map(([x,r],i)=>`<span class="cn ${r==="s"?"cs":"cm"}">${i?'<span class="cdot">· </span>':""}${esc(x)}</span>`).join(" ");
 function cardEl(k){
   const [tn,tc]=TYPES[k.type];
   const e=document.createElement("div");e.className="card"+(selected===k.code?" sel":"");e.tabIndex=0;e.draggable=!VIEW;
@@ -660,7 +665,7 @@ function refreshNow(){setSync("Refreshing…");refresh();loadFileSnap();}
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="f7a8e9ced6";
+const FM_BUILD="35cae52f64";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
