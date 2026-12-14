@@ -590,10 +590,13 @@ async function openDetails(code){
   let res;try{res=await fetchDetails(tabs,key)}catch(e){if(mOpenFor===code)document.getElementById("mdb").innerHTML=`<p class="note">Could not read the Data Base (${er(e)}).</p>`;return}
   if(mOpenFor!==code)return;
   const db=document.getElementById("mdb");
-  if(!res){db.innerHTML=`<p class="note">No row for <b>${esc(key)}</b> in column B of ${esc(tabs.join(", "))}.</p>`;return}
+  if(!res){db.innerHTML=`<p class="note">No row for <b>${esc(key)}</b> in column B of ${esc(tabs.join(", "))}.</p>`+(k.arr?`<dl><dt>Arrival Date</dt><dd>${esc(k.arr.split("-").reverse().map(x=>String(+x)).join("/"))}</dd></dl>`:"");return}
   const nm=res.fields.find(f=>f[0].toLowerCase()==="name");
   if(nm&&nm[1])document.getElementById("msub").textContent=(k.wo&&k.wo!==k.code?"Work order "+k.wo+" · ":"")+"Client: "+nm[1];
-  db.innerHTML=`<h3>Machine data</h3><p class="note">${esc(res.tab)}, row ${res.row}</p><dl>${res.fields.map(([h,v])=>`<dt>${esc(h.toLowerCase()==="name"?"Client":h)}</dt><dd>${v?esc(v):'<span class="note">–</span>'}</dd>`).join("")}</dl>`;
+  // owner 14 Dec 2026: arrival date (Work Order tab) in the machine data, after the client
+  const arrTxt=k.arr?k.arr.split("-").reverse().map(x=>String(+x)).join("/"):"",fl=res.fields.slice(),ni=fl.findIndex(f=>f[0].toLowerCase()==="name");
+  fl.splice(ni>=0?ni+1:Math.min(1,fl.length),0,["Arrival Date",arrTxt]);
+  db.innerHTML=`<h3>Machine data</h3><p class="note">${esc(res.tab)}, row ${res.row} · Arrival Date from the Work Order tab</p><dl>${fl.map(([h,v])=>`<dt>${esc(h.toLowerCase()==="name"?"Client":h)}</dt><dd>${v?esc(v):'<span class="note">–</span>'}</dd>`).join("")}</dl>`;
 }
 // Owner 30 Nov: duration of each department + technicians who worked on it and how many days (same rules as the Stage Durations report)
 const dfmt=s=>s?fmt(s):"–";
@@ -606,7 +609,7 @@ function renderHistory(h){
   const row=(cls,name,st,fn,days,done)=>`<tr class="${cls}"><td>${esc(name)}${done?" ✓":""}</td><td>${dfmt(st)}</td><td>${dfmt(fn)}</td><td class="n">${days==null?"–":days}</td></tr>`;
   const nt=h.techs.length;
   el.innerHTML=`<h3>Department durations</h3><table class="dur"><tr><th>Stage</th><th>Start</th><th>Finish</th><th>Days</th></tr>${deps.map(x=>row("dep",x.d,x.st,x.fn,x.days,x.done)+x.ss.map(s=>row("",s.stage,s.start,s.finish,s.days,s.done)).join("")).join("")}</table>
-  <p class="note">Start = first Actual Start in the schedule; Finish = ${esc(h.tab||"Productivity-Data Base")}. ✓ = done.</p>
+  <p class="note">Start = Actual Start in the schedule, else the first day worked in the plan; Finish = ${esc(h.tab||"Productivity-Data Base")}. ✓ = done.</p>
   <p><button type="button" id="techbtn"${nt?"":" disabled"}>Technicians (${nt})</button></p><ul class="techs" id="techlist" hidden>${h.techs.map(t=>`<li><b>${esc(t.name)}</b><span>${esc(t.stages.join(", "))}</span><b>${t.days?t.days+" day"+(t.days>1?"s":""):"named, no plan days"}</b></li>`).join("")}</ul>`;
   const b=document.getElementById("techbtn");if(b)b.onclick=()=>{const l=document.getElementById("techlist");l.hidden=!l.hidden};
 }
@@ -665,7 +668,7 @@ function refreshNow(){setSync("Refreshing…");refresh();loadFileSnap();}
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="35cae52f64";
+const FM_BUILD="ddf0b4bb49";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
