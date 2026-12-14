@@ -58,6 +58,7 @@ h1{font-family:var(--display);font-weight:700;font-size:1.8rem;margin:0;letter-s
 .nine .card{padding:4px 6px}
 .nine .card .type,.nine .card .stage{display:none}
 .nine .card .code{font-size:.85rem}
+.nine .card .code .cn,.dense .card .code .cn{white-space:normal;overflow-wrap:anywhere} /* review 14 Dec: small slots wrap the code, never cut it */
 .nine .bars div span{display:none}
 .dense .card{padding:4px 6px}
 .dense .card .type,.dense .card .stage{display:none}
@@ -214,6 +215,7 @@ h1{background:linear-gradient(90deg,#fff,#a5b4fc);-webkit-background-clip:text;c
 .mdlg{border:1px solid rgba(255,255,255,.12)!important;box-shadow:0 30px 80px rgba(0,0,0,.6)!important}
 .mdlg::backdrop{background:rgba(5,8,20,.6)}
 .dur tr.dep td{background:rgba(124,156,255,.10)!important}
+.pb.late,.pb.has.late{box-shadow:inset 0 -3px 0 var(--late),0 0 14px color-mix(in srgb,var(--zc) 35%,transparent)} /* review 14 Dec: late mark was hidden by the glow */
 
 </style>
 
@@ -289,7 +291,7 @@ function zone(l,c){
   if(l!=="C")return c===11?["Buffer","--buffer"]:["Router","--router"];
   if(c>=4&&c<=6)return["Fiber","--fiber"]; if(c>=7&&c<=10)return["CO2","--co2"]; if(c>=11)return["Marker","--marker"]; return["",'--plain'];
 }
-const typeOf=code=>/RM/.test(code)?"R":/^L\d/.test(code)?"C":/^\d+$/.test(code)?"M":/HPM/.test(code)?"H":/FL/.test(code)?"F":"O"; // Fiber code pattern UNVERIFIED
+const typeOf=c=>{const code=String(c||"").toUpperCase();return /RM/.test(code)?"R":/^L\d/.test(code)?"C":/^\d+$/.test(code)?"M":/HPM/.test(code)?"H":/FL/.test(code)?"F":"O"}; // Fiber code pattern UNVERIFIED
 // Owner rules 27 Nov: A+E+D all 100% -> Storage; Assembly 100% only -> B11 buffer
 const ruleLoc=(loc,a,e,d)=>a===100&&e===100&&d===100?"S":a===100?"B11":loc;
 const fresh=()=>withStock(SNAP.map(([loc,code,a,e,d,wo,due,arr])=>({code,wo,due,arr,loc:ruleLoc(loc,a,e,d),type:typeOf(code),a,e,d,size:/^L1610/.test(code)?"1610":/^L1390/.test(code)?"1390":""})));
@@ -300,7 +302,8 @@ function withStock(list){
   return list}
 const KEY="fbm-real-10";
 const VIEW=!!window.FM_VIEW; if(VIEW)document.body.classList.add("view"); // owner 30 Nov: public view-only page
-const lateDays=k=>k.due?Math.max(0,Math.round((today-new Date(k.due))/864e5)):0;
+const dOf=s=>/^\d{4}-\d\d-\d\d$/.test(String(s))?new Date(s+"T00:00"):new Date(s); // review 14 Dec: "yyyy-mm-dd" = local day, not UTC
+const lateDays=k=>k.due?Math.max(0,Math.round((today-dOf(k.due))/864e5)):0;
 // Owner rule 27 Nov: each A block (columns 1-10) holds one machine
 // Owner rule 27 Nov: C11 Marker area = 9 equal blocks, one marker each
 const cap=loc=>/^A(10|[1-9])$/.test(loc)?1:loc==="C11"?9:Infinity;
@@ -309,11 +312,12 @@ if(!cards)cards=fresh();
 // Owner rule 27 Nov: never duplicate codes (keep the first card of each code)
 {const seen=new Set();cards=cards.filter(k=>{const id=String(k.code).trim().toUpperCase();if(seen.has(id))return false;seen.add(id);return true})}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cards))}catch(e){}};
-const today=new Date(new Date().toDateString());
-const fmt=s=>new Date(s).toLocaleDateString("en-GB",{day:"numeric",month:"short"});
+let today=new Date(new Date().toDateString()); // review 14 Dec: renewed at each render (installed app stays open for days)
+const isoDay=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); // local day, not UTC
+const fmt=s=>dOf(s).toLocaleDateString("en-GB",{day:"numeric",month:"short"});
 // Owner 1 Dec: machine duration on the card = days since arrival (today - Arrival date of the Work Order)
 const techOpen=new Set(); // cards whose technician list is open (owner 1 Dec: names behind a button)
-const inFactory=k=>k.arr?Math.max(0,Math.round((today-new Date(k.arr))/864e5)):null;
+const inFactory=k=>k.arr?Math.max(0,Math.round((today-dOf(k.arr))/864e5)):null;
 const stage=k=>k.a==null?"No data":k.d>0?"Delivery":k.e>0?"Electricity":k.a>0?"Assembly":"Not started";
 let selected=null;
 const plan=document.getElementById("plan"),tray=document.getElementById("tray");
@@ -334,8 +338,8 @@ function buildPlan(){
 }
 
 // Owner 13 Dec 2026: this week's delivery day (A code from the "A Code Plan" tab), plainly on the card
-const wday=s=>new Date(s).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
-const shipPast=k=>!!(k.ship&&new Date(k.ship.date)<today);
+const wday=s=>dOf(s).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
+const shipPast=k=>!!(k.ship&&dOf(k.ship.date)<today);
 const shipTxt=k=>k.ship&&k.ship.date?`${shipPast(k)?"Delivery was":"Delivery"} ${wday(k.ship.date)} · ${esc(k.ship.a||"")}`:"";
 function shipFrom(values){ // rows of 'A Code Plan'!A:D (A Week start, C A code, D machine code); newest week only
   const day=v=>{const s=String(v??"").trim();let m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);if(m)return new Date(+m[1],m[2]-1,+m[3]);m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s);return m?new Date(+m[3],m[2]-1,+m[1]):null};
@@ -363,8 +367,8 @@ function cardEl(k){
   const e=document.createElement("div");e.className="card"+(selected===k.code?" sel":"");e.tabIndex=0;e.draggable=!VIEW;
   e.dataset.code=k.code;e.style.setProperty("--cc",`var(${tc})`);
   const bar=(l,v)=>`<div><span>${l} </span>${v==null?"–":v+"%"}<i><s style="width:${v||0}%"></s></i></div>`;
-  e.innerHTML=`${PHOTO[k.type]?`<img class="pic" src="${PHOTO[k.type]}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:""}<div class="row"><span class="code">${titleHtml(k)}</span><span class="type">${tn}${k.size?" "+k.size:""}</span><button type="button" class="info" data-info="${k.code}" title="Machine details" aria-label="Machine details">i</button></div>
-   <div class="stage"><b>${stage(k)}</b></div><div class="stage">${[k.arr?"Arr "+fmt(k.arr):"",k.due?"Due "+fmt(k.due)+(lateDays(k)?` <span class="late">${lateDays(k)}d late</span>`:""):"",inFactory(k)!=null?inFactory(k)+" d in factory":""].filter(x=>x).join(" · ")}</div>${k.techs&&k.techs.length?`<div class="techrow"><button type="button" class="techbtn" data-tech="${esc(k.code)}">Tech (${k.techs.length})</button></div>${techOpen.has(k.code)?`<div class="stage tech">${k.techs.map(t=>`<div><b>${t[1]}d</b> ${esc(t[0])}</div>`).join("")}</div>`:""}`:""}${k.loc==="S"?`<div class="stored">Stored ${k.stored?fmt(k.stored):"date unknown"}</div>`:""}${shipTxt(k)?`<div class="ship${shipPast(k)?" past":""}">${shipTxt(k)}</div>`:""}
+  e.innerHTML=`${PHOTO[k.type]?`<img class="pic" src="${PHOTO[k.type]}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:""}<div class="row"><span class="code">${titleHtml(k)}</span><span class="type">${tn}${k.size?" "+esc(k.size):""}</span><button type="button" class="info" data-info="${esc(k.code)}" title="Machine details" aria-label="Machine details">i</button></div>
+   <div class="stage"><b>${stage(k)}</b></div><div class="stage">${[k.arr?"Arr "+fmt(k.arr):"",k.due?"Due "+fmt(k.due)+(lateDays(k)?` <span class="late">${lateDays(k)}d late</span>`:""):"",inFactory(k)!=null?inFactory(k)+" d in factory":""].filter(x=>x).join(" · ")}</div>${k.techs&&k.techs.length?`<div class="techrow"><button type="button" class="techbtn" data-tech="${esc(k.code)}">Tech (${k.techs.length})</button></div>${techOpen.has(k.code)?`<div class="stage tech">${k.techs.map(t=>`<div><b>${esc(t[1])}d</b> ${esc(t[0])}</div>`).join("")}</div>`:""}`:""}${k.loc==="S"?`<div class="stored">Stored ${k.stored?fmt(k.stored):"date unknown"}</div>`:""}${shipTxt(k)?`<div class="ship${shipPast(k)?" past":""}">${shipTxt(k)}</div>`:""}
    <div class="bars">${bar("A",k.a)}${bar("E",k.e)}${bar("D",k.d)}</div>`;
   return e;
 }
@@ -372,6 +376,7 @@ function cardEl(k){
 // Owner 12 Dec 2026: Delivered area (sheet G14). Its cards are kept but hidden; "Show" lists them so a wrong drop can be moved back.
 let showDL=false;
 function render(){
+  today=new Date(new Date().toDateString());
   document.querySelectorAll(".cell .cards").forEach(c=>c.innerHTML="");
   tray.innerHTML="";let free=0,dl=0;
   cards.forEach(k=>{
@@ -402,10 +407,10 @@ function showDetail(){
   if(!k){d.textContent="Tap a card to see its details.";return}
   const nl='<span class="note">Not linked yet</span>';
   const specs=k.type==="R"?["Base model","Gantry shoulder type","Gantry length","Head version"].map(s=>`<dt>${s}</dt><dd>${nl}</dd>`).join("")
-    :k.type==="C"?`<dt>Machine size</dt><dd>${k.size||nl}</dd>`:"";
-  d.innerHTML=`<dl><dt>Code</dt><dd>${k.code}</dd><dt>Type</dt><dd>${TYPES[k.type][0]}</dd>${specs}
+    :k.type==="C"?`<dt>Machine size</dt><dd>${k.size?esc(k.size):nl}</dd>`:"";
+  d.innerHTML=`<dl><dt>Code</dt><dd>${esc(k.code)}</dd><dt>Type</dt><dd>${TYPES[k.type][0]}</dd>${specs}
   <dt>Stage</dt><dd>${stage(k)}</dd><dt>Assembly</dt><dd>${k.a??"–"}%</dd><dt>Electricity</dt><dd>${k.e??"–"}%</dd><dt>Delivery</dt><dd>${k.d??"–"}%</dd>
-  ${k.stock?`<dt>Stock code</dt><dd>${k.stock}</dd><dt>Head / Shoulders</dt><dd>${k.head?"Yes":"No"} / ${k.shoulders?"Yes":"No"}</dd>`:""}${k.wo?`<dt>Work order code</dt><dd>${k.wo}</dd>`:""}<dt>Arrival</dt><dd>${k.arr?fmt(k.arr):"Not arrived"}</dd><dt>Due</dt><dd>${k.due?fmt(k.due):nl}</dd><dt>Delayed</dt><dd>${lateDays(k)?lateDays(k)+" days":"On time"}</dd>${k.stored?`<dt>Stored</dt><dd>${fmt(k.stored)}</dd>`:""}<dt>Days in factory</dt><dd>${inFactory(k)??"–"}</dd><dt>Technicians</dt><dd>${k.techs&&k.techs.length?k.techs.map(t=>esc(t[0])+": "+t[1]+" d").join("<br>"):nl}</dd>
+  ${k.stock?`<dt>Stock code</dt><dd>${esc(k.stock)}</dd><dt>Head / Shoulders</dt><dd>${k.head?"Yes":"No"} / ${k.shoulders?"Yes":"No"}</dd>`:""}${k.wo?`<dt>Work order code</dt><dd>${esc(k.wo)}</dd>`:""}<dt>Arrival</dt><dd>${k.arr?fmt(k.arr):"Not arrived"}</dd><dt>Due</dt><dd>${k.due?fmt(k.due):nl}</dd><dt>Delayed</dt><dd>${lateDays(k)?lateDays(k)+" days":"On time"}</dd>${k.stored?`<dt>Stored</dt><dd>${fmt(k.stored)}</dd>`:""}<dt>Days in factory</dt><dd>${inFactory(k)??"–"}</dd><dt>Technicians</dt><dd>${k.techs&&k.techs.length?k.techs.map(t=>esc(t[0])+": "+t[1]+" d").join("<br>"):nl}</dd>
   ${k.ship?`<dt>Delivery</dt><dd>${shipTxt(k)}</dd>`:""}${offerUrl(k)?`<dt>Technical offer</dt><dd><a href="${esc(offerUrl(k))}" target="_blank" rel="noopener">Open offer ↗</a></dd>`:""}<dt>Location</dt><dd>${k.loc==="S"?"Storage":k.loc==="R"?"Retouch":k.loc==="P"?"Pre-Assembly work center":k.loc==="HP"?"Hot Press area":k.loc==="DL"?"Delivered (hidden from the map)":k.loc||"Not placed"}</dd></dl>
   <p><button type="button" id="mdetails">Machine details</button>${k.loc?' <button type="button" id="unplace">Move to Not placed</button>':""}</p><p class="note editnote">Tap a column cell to move it there.</p>`;
   const u=document.getElementById("unplace");if(u)u.onclick=()=>place(k.code,"");
@@ -419,7 +424,7 @@ function place(code,loc){
   if(loc&&loc!==k.loc&&cards.filter(c=>c.loc===loc).length>=cap(loc))return no(`${loc} is full: move ${cards.filter(c=>c.loc===loc).map(c=>c.code).join(", ")} out first`); // block full
   if(loc==="C10"&&k.type!=="C")return no("C10 takes CO2 machines only"); // owner 27 Nov: C10 is CO2 only
   if(/^C[4-6]$/.test(loc)&&k.type!=="F")return no(loc+" takes Fiber machines only"); // owner 27 Nov: Fiber blocks C4-C6 take Fiber only
-  if(loc==="S"&&k.loc!=="S")k.stored=today.toISOString().slice(0,10);
+  if(loc==="S"&&k.loc!=="S")k.stored=isoDay(today);
   if(loc!=="S")delete k.stored;
   k.loc=loc;selected=code;save();render();queueMove(k);
 }
@@ -490,7 +495,8 @@ searchEl.addEventListener("keydown",e=>{if(e.key==="Enter"){const f=applySearch(
 // Owner 27 Nov: moves wait for the Save button (pending list); the sheet is not read over unsaved moves.
 let pending=[];
 const saveBtn=document.getElementById("savebtn");
-function updSave(){saveBtn.disabled=!pending.length;saveBtn.textContent=pending.length?`Save ${pending.length} change${pending.length>1?"s":""}`:"Saved";}
+let saving=false; // review 14 Dec: no second Save while one is running
+function updSave(){saveBtn.disabled=!pending.length||saving;saveBtn.textContent=pending.length?`Save ${pending.length} change${pending.length>1?"s":""}`:"Saved";}
 function queueMove(k){pending=pending.filter(p=>p.code!==k.code);pending.push({code:k.code,loc:k.loc,stored:k.stored||""});updSave();setSync("Not saved yet",1);}
 function reapplyPending(){for(const p of pending){const k=cards.find(c=>c.code===p.code);if(k){k.loc=p.loc;if(p.stored)k.stored=p.stored;else delete k.stored;}}save();render();}
 saveBtn.onclick=()=>{if(pending.length)saveAll();};
@@ -499,6 +505,28 @@ document.getElementById("refbtn").onclick=()=>refreshNow();
 document.getElementById("reset").onclick=()=>{pending=[];updSave();cards=fresh();selected=null;save();render();syncNow();};
 
 
+// Review 14 Dec 2026: a code in the sheet matches a card by its own code first, else by its work order or stock code,
+// so typing R-S-002 or 26052LMC in the tab moves the existing card instead of making a second one.
+function placeFound(found){
+  const used=new Set();
+  for(const k of cards){let f=found.get(String(k.code).toUpperCase());
+    if(!f)for(const x of [k.wo,k.stock])if(x&&found.has(String(x).toUpperCase())&&!used.has(String(x).toUpperCase())){f=found.get(String(x).toUpperCase());break}
+    if(f)used.add(String(f[0]).toUpperCase());
+    const loc=f?f[1]:"";if(loc==="S"&&k.loc!=="S")k.stored=isoDay(today);if(loc!=="S")delete k.stored;k.loc=loc;}
+  const known=new Set();cards.forEach(k=>[k.code,k.wo,k.stock].forEach(x=>{if(x)known.add(String(x).toUpperCase())}));
+  for(const [up,[code,loc]] of found)if(!OUT.has(up)&&!known.has(up)){cards.push({code,loc,type:typeOf(code),a:null,e:null,d:null,wo:"",due:"",arr:"",size:"",stock:""});known.add(up)}
+  SHEET_CODES=new Set(found.keys());
+  pruneCards();
+}
+// Review 14 Dec 2026: a card that is neither in the tab nor a WIP machine in the live data is an old copy: removed
+// (only once both the tab and the live data have been read; a move not saved yet is kept).
+let LIVE_WIP=null;
+function pruneCards(){
+  if(!SHEET_CODES||!LIVE_WIP)return;
+  const keep=k=>k.loc||[k.code,k.wo,k.stock].some(x=>x&&(SHEET_CODES.has(String(x).toUpperCase())||LIVE_WIP.has(String(x).toUpperCase())))||(typeof pending!=="undefined"&&pending.some(p=>p.code===k.code));
+  const n=cards.length;cards=cards.filter(keep);if(cards.length!==n)save();
+}
+let SHEET_CODES=null; // codes in the tab at the last read (the artifact writes back only these in Not placed)
 // Owner 1 Dec: card A / E / D % and dates live from the Work Order tabs (server fmLive_), matched by card code or work order code.
 // Owner 12 Dec 2026: a machine with an exit date in the delivery file (Delivery Dates tab, column K) has left: hidden from the map
 const OUT=new Set();
@@ -512,6 +540,7 @@ function applyLive(live,techs){
   live=live||{};
   // owner 1 Dec: every WIP machine of the Work Order tabs is on the page; one that is missing is added under Not placed
   const have=new Set();cards.forEach(k=>[k.code,k.wo,k.stock].forEach(x=>{if(x)have.add(String(x).toUpperCase())}));
+  if(Object.keys(live).length){LIVE_WIP=new Set();for(const r of Object.values(live))if(r&&r.wip)[r.wo,r.stock].forEach(x=>{if(x)LIVE_WIP.add(String(x).toUpperCase())})}
   for(const r of new Set(Object.values(live))){
     if(!r||!r.wip)continue;
     const show=(r.type==="C"||r.type==="M")&&r.stock?r.stock:r.wo;
@@ -558,9 +587,9 @@ function lateRow(x,late){const d=lDays(x.due),k=lateCard(x);
   return `<button type="button" class="lrow" data-lcode="${esc(k?k.code:"")}"><b>${esc(x.code)}${x.stock?` <span class="note">${esc(x.stock)}</span>`:""}</b><span class="r">due ${esc(fmt(x.due))} · ${when}</span>
     <small>${esc(x.type)} · ${esc(x.now)} (${x.doneN}/6) · ${esc(fc)}${x.verdict?" · "+esc(x.verdict):""}${k&&k.loc?" · on map "+esc(k.loc):""}</small></button>`}
 async function openLate(){
-  mOpenFor="";document.getElementById("mtitle").textContent="Late & upcoming";
+  mOpenFor="#late";document.getElementById("mtitle").textContent="Late & upcoming";
   const mb=document.getElementById("mbody");
-  if(!LATE&&typeof fetchLate==="function"){mb.innerHTML='<p class="note">Making the list… (up to a minute)</p>';if(!mdlg.open)mdlg.showModal();try{lateSet(await fetchLate())}catch(e){}}
+  if(!LATE&&typeof fetchLate==="function"){mb.innerHTML='<p class="note">Making the list… (up to a minute)</p>';if(!mdlg.open)mdlg.showModal();try{lateSet(await fetchLate())}catch(e){}if(mOpenFor!=="#late")return}
   if(!LATE){document.getElementById("msub").textContent="";mb.innerHTML='<p class="note">Not ready yet. The list is made with the data refresh (every 4 hours, or Refresh on the sheet map).</p>';if(!mdlg.open)mdlg.showModal();return}
   document.getElementById("msub").textContent="As of "+LATE.asOf;
   const sl=typeof makeLateSlides==="function"?'<p><button type="button" id="lslides">Make slides</button> <span class="note" id="lslnote"></span></p>':"";
@@ -628,15 +657,14 @@ function applySheet(values){
   const ar=ah>=0?(values[ah+1]||[]):[];
   for(const c in AREA_COL)for(const code of codesIn(ar[c]))if(!found.has(code.toUpperCase()))found.set(code.toUpperCase(),[code,AREA_COL[c]]);
   if(!found.size)return false;
-  for(const k of cards){const f=found.get(k.code.toUpperCase());k.loc=f?f[1]:"";if(k.loc!=="S")delete k.stored;}
-  for(const [up,[code,loc]] of found)if(!OUT.has(up)&&!cards.some(k=>k.code.toUpperCase()===up))
-    cards.push({code,loc,type:typeOf(code),a:null,e:null,d:null,wo:"",due:"",arr:"",size:"",stock:""});
+  placeFound(found);
   render();return true;
 }
 const FEED="https://script.google.com/macros/s/AKfycbwcMeMoJZzzFdJTRxATy9j-GjM-ypFolSZI4OkktqorjJHOBwvNjxptSxPeCXmOAVw/exec?page=data";
 const saveAll=()=>{},syncNow=()=>{};
 async function feed(q){ // {ok, data} from the sheet script; throws on error
-  const r=await fetch(FEED+(q?"&"+new URLSearchParams(q):""),{cache:"no-store"});
+  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),360000); // review 14 Dec: a request that never answers must not block the page
+  let r;try{r=await fetch(FEED+(q?"&"+new URLSearchParams(q):""),{cache:"no-store",signal:ac.signal})}finally{clearTimeout(to)}
   const j=await r.json();if(!j||!j.ok)throw{message:(j&&j.error)||"no data"};return j.data;
 }
 // Owner 14 Dec 2026: loading bar with percentage while the live data comes. The sheet answers in one piece, so the % is
@@ -652,12 +680,12 @@ const lbar=(()=>{const st=document.createElement("style");st.textContent=".lbar{
 })();
 let barOn=true; // first load and Refresh show the bar; the quiet 30-s updates do not
 let inFlight=false;
-let liveGot=false,copyAt=""; // owner 7 Dec: the sheet script can take minutes; a saved copy (feed.json, every 10 min) shows at once
+let liveGot=false,copyAt="",liveFailed=false; // owner 7 Dec: the sheet script can take minutes; a saved copy (feed.json, every 10 min) shows at once
 async function refresh(){
-  if(inFlight)return;inFlight=true;const withBar=barOn;barOn=false;if(withBar)lbar.start();let ok=false;
+  if(inFlight){if(barOn){barOn=false;lbar.start()}return}inFlight=true;if(barOn){barOn=false;lbar.start()}let ok=false; // Refresh during a load: bar joins that load
   try{const v=await feed();liveGot=true;ok=true;const ch=applyLive(v&&v.live,v&&v.techs);if(!applySheet(v&&v.grid)&&ch)render();setSync("Live · "+hhmm(new Date()))}
-  catch(e){setSync(copyAt&&!liveGot?"Sheet slow, showing saved copy":"Sheet unreachable, showing last copy",1)}
-  finally{inFlight=false;if(withBar)lbar.end(ok)}
+  catch(e){liveFailed=true;setSync(copyAt&&!liveGot?"Sheet slow, showing saved copy of "+copyAt:"Sheet unreachable, showing last copy",1)}
+  finally{inFlight=false;lbar.end(ok)}
 }
 const COPY_BASES=["","https://raw.githubusercontent.com/AslamArram/simplex-floor-map/claude/project-thread-2m82ai/"];
 async function fileJson(name){for(const b of COPY_BASES){try{const r=await fetch(b+name,{cache:"no-cache"});if(r.ok)return await r.json()}catch(e){}}return null}
@@ -665,7 +693,7 @@ async function loadFileFeed(){
   const f=await fileJson("feed.json");if(!f||!f.data||liveGot)return;
   const d=new Date(f.saved||0);copyAt=isNaN(d)?"":(d.toDateString()===new Date().toDateString()?"":d.toLocaleDateString("en-GB",{day:"numeric",month:"short"})+" ")+hhmm(d);
   const ch=applyLive(f.data.live,f.data.techs);if(!applySheet(f.data.grid)&&ch)render();
-  if(!liveGot)setSync("Saved copy · getting live…");
+  if(!liveGot)setSync(liveFailed?"Sheet slow, showing saved copy of "+copyAt:"Saved copy of "+copyAt+" · getting live…",liveFailed); // review 14 Dec: say how old the copy is
 }
 const fetchLate=()=>feed({q:"late"}); // owner 9 Dec: made on request when the saved copy has no list yet
 const fetchHistory=(type,key)=>{const s=snapHist(key);return s?Promise.resolve(s):feed({q:"hist",type,key})};
@@ -680,7 +708,7 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="4924bee712";
+const FM_BUILD="1ff891946c";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
