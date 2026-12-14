@@ -15,7 +15,7 @@ jobs:
           U="https://script.google.com/macros/s/AKfycbwcMeMoJZzzFdJTRxATy9j-GjM-ypFolSZI4OkktqorjJHOBwvNjxptSxPeCXmOAVw/exec?page=data"
           curl -sSL -o body.txt -H "Origin: https://aslamarram.github.io" "$U"
           python3 -c "import json;d=json.load(open('body.txt'));g=(d.get('data') or {}).get('grid') or [];print('ok=',d.get('ok'),'|',g[0][4] if g else '');L=(d.get('data') or {}).get('live') or {};print('SHIP',sorted({(r.get('wo'),r['ship']['a'],r['ship']['date']) for r in L.values() if isinstance(r,dict) and r.get('ship')}));print('OUT',len({r.get('wo') for r in L.values() if isinstance(r,dict) and r.get('out')}))"
-          python3 -c "import json;L=(json.load(open('body.txt')).get('data') or {}).get('live') or {};print('WIP',{k:(L[k].get('wip'),L[k].get('wo'),L[k].get('out')) for k in ['L1610S-0010','L1610S-0008','141','140','26087RMI'] if k in L})" || true
+          python3 -c "import json;L=(json.load(open('body.txt')).get('data') or {}).get('live') or {};print('WIP',{k:(L[k].get('wip'),L[k].get('wo'),L[k].get('out')) for k in ['L1610S-0010','L1610S-0008','L1610S-0009','26055LMC','141','140'] if k in L})" || true
           for q in "" "&q=hist&type=R&key=26093RMC" "&q=snap"; do curl -sSL -o /dev/null -w "time [$q] %{time_total}s\n" "$U$q"; done
           curl -sSL -o late.txt "$U&q=late"; python3 -c "import json;d=json.load(open('late.txt'));x=d.get('data') or {};print('LATE ok=',d.get('ok'),d.get('error',''),'| asOf',x.get('asOf'),'| late',len(x.get('late') or []),'| upcoming',len(x.get('upcoming') or []))"
           curl -sSL -o snap.txt -w "snap %{time_total}s %{size_download} bytes\n" "$U&q=snap"
@@ -32,6 +32,7 @@ jobs:
           console.log('HAS FEED CODE:',await p.evaluate(()=>typeof feed==='function'),'| A9:',await p.evaluate(()=>cards.filter(c=>c.loc==='A9').map(c=>c.code).join(',')),'| A4:',await p.evaluate(()=>cards.filter(c=>c.loc==='A4').map(c=>c.code).join(',')));
           console.log('INSTALL:',JSON.stringify(await p.evaluate(async()=>{const m=await fetch('manifest.webmanifest').then(r=>r.ok?r.json():null).catch(()=>null);const r=await navigator.serviceWorker.getRegistration().catch(()=>null);return{manifest:!!(m&&m.icons&&m.icons.length),sw:!!r}})));
           console.log('OFFER:',JSON.stringify(await p.evaluate(()=>{const k=cards.find(c=>c.code==='26091RMIINV');if(!k)return 'no card';openDetails(k.code);const a=document.querySelector('#mbody .offer a');return {offer:k.offer||null,link:a&&a.href,html:/Technical offer/.test(document.documentElement.innerHTML)}})));
+          console.log('CARD9:',JSON.stringify(await p.evaluate(()=>({cards:cards.filter(c=>[c.code,c.wo,c.stock].some(x=>/L1610S-0009|26055LMC|L1610S-0010|L1610S-0008|^14[01]$/.test(String(x||'')))).map(c=>[c.code,c.wo,c.loc]),out:typeof OUT!=='undefined'?[...OUT].filter(x=>/L1610S|26055/.test(x)):null}))));
           console.log('SNAP LOADED:',await p.evaluate(()=>typeof snapGet==='function'&&!!DSNAP&&DSNAP.m.size));
           const c0=await p.evaluate(()=>{const k=cards.find(c=>snapGet(dbKey(c)));return k&&k.code});const t0=Date.now();
           if(c0){await p.evaluate(c=>openDetails(c),c0);await p.waitForTimeout(300);console.log('DETAILS',c0,'after 0.3 s:',(await p.evaluate(()=>document.getElementById('mbody').innerText)).replace(/\s+/g,' ').slice(0,300))}
