@@ -639,13 +639,25 @@ async function feed(q){ // {ok, data} from the sheet script; throws on error
   const r=await fetch(FEED+(q?"&"+new URLSearchParams(q):""),{cache:"no-store"});
   const j=await r.json();if(!j||!j.ok)throw{message:(j&&j.error)||"no data"};return j.data;
 }
+// Owner 14 Dec 2026: loading bar with percentage while the live data comes. The sheet answers in one piece, so the % is
+// time-based: elapsed / the last real load time in this browser (first time 25 s), held at 95 % until the answer arrives.
+const lbar=(()=>{const st=document.createElement("style");st.textContent=".lbar{margin:8px 0 4px;font:600 .8rem var(--mono,monospace);color:var(--muted,#9aa)}.lbar .lt{display:flex;justify-content:space-between;margin-bottom:4px}.lbar .lb{height:6px;border-radius:3px;background:rgba(127,127,127,.25);overflow:hidden}.lbar .lf{height:100%;width:0;background:var(--accent,#f0a540);transition:width .4s}.lbar.done .lf{background:var(--ok,#5cbf85)}";document.head.appendChild(st);
+  const el=document.createElement("div");el.className="lbar";el.hidden=true;el.innerHTML='<div class="lt"><span>Getting live data</span><span class="lp">0%</span></div><div class="lb"><div class="lf"></div></div>';
+  const tag=syncEl.closest("header,.head,.top")||syncEl.parentElement;tag.insertAdjacentElement("afterend",el);
+  let t0=0,timer=null,exp=25000;try{exp=Math.max(3000,+localStorage.getItem("fmLoadMs")||25000)}catch(e){}
+  const show=p=>{el.querySelector(".lf").style.width=p+"%";el.querySelector(".lp").textContent=p+"%"};
+  return{start(){if(timer)return;t0=Date.now();el.hidden=false;el.classList.remove("done");show(0);timer=setInterval(()=>show(Math.min(95,Math.floor((Date.now()-t0)/exp*100))),250)},
+    end(ok){if(!timer)return;clearInterval(timer);timer=null;if(ok){const ms=Date.now()-t0;try{localStorage.setItem("fmLoadMs",String(ms))}catch(e){}exp=ms;el.classList.add("done");show(100)}
+      setTimeout(()=>{el.hidden=true},ok?800:0)}};
+})();
+let barOn=true; // first load and Refresh show the bar; the quiet 30-s updates do not
 let inFlight=false;
 let liveGot=false,copyAt=""; // owner 7 Dec: the sheet script can take minutes; a saved copy (feed.json, every 10 min) shows at once
 async function refresh(){
-  if(inFlight)return;inFlight=true;
-  try{const v=await feed();liveGot=true;const ch=applyLive(v&&v.live,v&&v.techs);if(!applySheet(v&&v.grid)&&ch)render();setSync("Live · "+hhmm(new Date()))}
+  if(inFlight)return;inFlight=true;const withBar=barOn;barOn=false;if(withBar)lbar.start();let ok=false;
+  try{const v=await feed();liveGot=true;ok=true;const ch=applyLive(v&&v.live,v&&v.techs);if(!applySheet(v&&v.grid)&&ch)render();setSync("Live · "+hhmm(new Date()))}
   catch(e){setSync(copyAt&&!liveGot?"Sheet slow, showing saved copy":"Sheet unreachable, showing last copy",1)}
-  finally{inFlight=false}
+  finally{inFlight=false;if(withBar)lbar.end(ok)}
 }
 const COPY_BASES=["","https://raw.githubusercontent.com/AslamArram/simplex-floor-map/claude/project-thread-2m82ai/"];
 async function fileJson(name){for(const b of COPY_BASES){try{const r=await fetch(b+name,{cache:"no-cache"});if(r.ok)return await r.json()}catch(e){}}return null}
@@ -664,11 +676,11 @@ let liveSnap=false; // the sheet's own answer is never older than the file, so i
 async function loadSnap(){try{const s=await feed({q:"snap"});if(snapSet(s)){liveSnap=true;try{localStorage.setItem("fmSnap1",JSON.stringify(s))}catch(e){}}}catch(e){}}
 // owner 6 Dec: the same copy saved as a file on this page every 2 hours by GitHub (workflow "Save copy"), ready at once
 async function loadFileSnap(){const s=await fileJson("snap.json");if(s&&!liveSnap&&snapSet(s))try{localStorage.setItem("fmSnap1",JSON.stringify(s))}catch(e){}}
-function refreshNow(){setSync("Refreshing…");refresh();loadFileSnap();}
+function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap();}
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="ddf0b4bb49";
+const FM_BUILD="4924bee712";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
