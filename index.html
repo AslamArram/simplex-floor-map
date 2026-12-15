@@ -662,9 +662,10 @@ function applySheet(values){
 }
 const FEED="https://script.google.com/macros/s/AKfycbwcMeMoJZzzFdJTRxATy9j-GjM-ypFolSZI4OkktqorjJHOBwvNjxptSxPeCXmOAVw/exec?page=data";
 const saveAll=()=>{},syncNow=()=>{};
-async function feed(q){ // {ok, data} from the sheet script; throws on error
-  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),360000); // review 14 Dec: a request that never answers must not block the page
-  let r;try{r=await fetch(FEED+(q?"&"+new URLSearchParams(q):""),{cache:"no-store",signal:ac.signal})}finally{clearTimeout(to)}
+async function feed(q,ms){ // {ok, data} from the sheet script; throws on error
+  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),ms||360000); // review 14 Dec: a request that never answers must not block the page
+  let r;try{r=await fetch(FEED+(q?"&"+new URLSearchParams(q):""),{cache:"no-store",signal:ac.signal})}
+  catch(e){throw{message:ac.signal.aborted?"the sheet did not answer in "+Math.round((ms||360000)/1000)+" s, try again in a minute":"no connection"}}finally{clearTimeout(to)}
   const j=await r.json();if(!j||!j.ok)throw{message:(j&&j.error)||"no data"};return j.data;
 }
 // Owner 14 Dec 2026: loading bar with percentage while the live data comes. The sheet answers in one piece, so the % is
@@ -696,19 +697,23 @@ async function loadFileFeed(){
   if(!liveGot)setSync(liveFailed?"Sheet slow, showing saved copy of "+copyAt:"Saved copy of "+copyAt+" · getting live…",liveFailed); // review 14 Dec: say how old the copy is
 }
 const fetchLate=()=>feed({q:"late"}); // owner 9 Dec: made on request when the saved copy has no list yet
-const fetchHistory=(type,key)=>{const s=snapHist(key);return s?Promise.resolve(s):feed({q:"hist",type,key})};
-const fetchDetails=(tabs,key)=>{const s=snapDet(tabs,key);return s?Promise.resolve(s.v):feed({q:"det",key,tabs:[].concat(tabs||[]).join("|")})};
+// Owner 15 Dec 2026 ("the data doesn't come, still loading"): details opened before the saved copy (snap.json) arrived went to
+// the slow sheet and waited up to 6 min. Now they wait for the copy first (max 20 s), and the sheet gets 90 s, then a clear message.
+let snapDone;const snapReady=new Promise(r=>snapDone=r);
+const snapWait=()=>Promise.race([snapReady,new Promise(r=>setTimeout(r,20000))]);
+const fetchHistory=async(type,key)=>{let s=snapHist(key);if(!s){await snapWait();s=snapHist(key)}return s||feed({q:"hist",type,key},90000)};
+const fetchDetails=async(tabs,key)=>{let s=snapDet(tabs,key);if(!s){await snapWait();s=snapDet(tabs,key)}return s?s.v:feed({q:"det",key,tabs:[].concat(tabs||[]).join("|")},90000)};
 // owner 6 Dec: saved copy of all machine details; kept in this browser too, so it is ready the moment the page opens
 try{snapSet(JSON.parse(localStorage.getItem("fmSnap1")||"null"))}catch(e){}
 let liveSnap=false; // the sheet's own answer is never older than the file, so it wins
 async function loadSnap(){try{const s=await feed({q:"snap"});if(snapSet(s)){liveSnap=true;try{localStorage.setItem("fmSnap1",JSON.stringify(s))}catch(e){}}}catch(e){}}
 // owner 6 Dec: the same copy saved as a file on this page every 2 hours by GitHub (workflow "Save copy"), ready at once
-async function loadFileSnap(){const s=await fileJson("snap.json");if(s&&!liveSnap&&snapSet(s))try{localStorage.setItem("fmSnap1",JSON.stringify(s))}catch(e){}}
+async function loadFileSnap(){try{const s=await fileJson("snap.json");if(s&&!liveSnap&&snapSet(s))try{localStorage.setItem("fmSnap1",JSON.stringify(s))}catch(e){}}finally{snapDone()}}
 function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap();}
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="1ff891946c";
+const FM_BUILD="c953b1ee24";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
