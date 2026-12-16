@@ -225,9 +225,9 @@ h1{background:linear-gradient(90deg,#fff,#a5b4fc);-webkit-background-clip:text;c
 .opnow{color:var(--accent)}
 .wasnote{color:var(--muted);font-style:italic}
 .totals{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px;font-size:.75rem}
-.tot{padding:2px 8px;border-radius:999px;border:1px solid color-mix(in srgb,var(--muted) 35%,transparent);color:var(--muted)}
+.tot{white-space:nowrap;padding:2px 8px;border-radius:999px;border:1px solid color-mix(in srgb,var(--muted) 35%,transparent);color:var(--muted)}
 .tot b{color:inherit;font-weight:700}
-.tot.op{border-color:color-mix(in srgb,var(--accent) 50%,transparent)}
+.tot.topn{border-color:color-mix(in srgb,var(--accent) 50%,transparent)}
 .tot.bad{border-color:var(--late);color:var(--late)}
 #breakbtn{cursor:pointer}
 .cell.warn{outline:2px dashed var(--late);outline-offset:-2px}
@@ -262,6 +262,14 @@ body.phone .totals{display:none}
 .kpis b.bad,.alerts li{color:var(--late)}
 .alerts{margin:0;padding-left:18px}
 .tscroll{overflow-x:auto}
+
+/* Phone (owner 16 Dec 2026: "Put in consideration the view of mobile"): keep text readable in the schematic and KPI tables; scroll sideways instead of shrinking */
+@media (max-width:700px){
+  .schemwrap .schem{min-width:620px}
+  .mdlg{width:calc(100vw - 16px);max-height:88vh}
+  .totals{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 0 12px;padding-bottom:2px}
+  .tot{font-size:.8rem;padding:4px 10px}
+}
 </style>
 <div class="top">
   <h1>Factory B Floor Map</h1>
@@ -580,7 +588,7 @@ function renderTotals(){const el=document.getElementById("totals");if(!el)return
   const ops={};cs.forEach(k=>{const o=opNow(k);if(o)ops[o]=(ops[o]||0)+1});
   const chip=(t,n,cls,id)=>`<span class="tot${cls?" "+cls:""}"${id?` id="${id}" role="button" tabindex="0"`:""}><b>${n}</b> ${t}</span>`;
   el.innerHTML=chip("on the floor",cs.length)+chip("in the lanes",lane)+chip("not placed",np)+(late?chip("late",late,"bad"):"")
-    +OPS.map(o=>ops[o]?chip(o,ops[o],"op"):"").join("")+(ops["All operations done"]?chip("all operations done",ops["All operations done"],"op"):"")
+    +OPS.map(o=>ops[o]?chip(o,ops[o],"topn"):"").join("")+(ops["All operations done"]?chip("all operations done",ops["All operations done"],"topn"):"")
     +(BREAKS.length?chip(BREAKS.length===1?"rule break":"rule breaks",BREAKS.length,"bad","breakbtn"):"");
   const b=document.getElementById("breakbtn");if(b)b.onclick=b.onkeydown=e=>{if(e.type==="keydown"&&e.key!=="Enter")return;openBreaks()}}
 function openBreaks(){mOpenFor="#breaks";document.getElementById("mtitle").textContent="Rule breaks";document.getElementById("msub").textContent="Owner rules of 27 Nov";
@@ -619,7 +627,7 @@ function schematicSvg(){
   return g+"</svg>";
 }
 function openSchematic(){mOpenFor="#schem";document.getElementById("mtitle").textContent="Floor schematic";document.getElementById("msub").textContent="Numbers = machines in each block · tap a block to list them";
-  const mb=document.getElementById("mbody");mb.innerHTML=schematicSvg()+'<div id="slist"></div>';
+  const mb=document.getElementById("mbody");mb.innerHTML='<div class="tscroll schemwrap">'+schematicSvg()+'</div><div id="slist"></div>';
   mb.querySelectorAll("[data-sloc]").forEach(e=>e.onclick=()=>{const l=e.dataset.sloc,ks=cards.filter(k=>k.loc===l);
     document.getElementById("slist").innerHTML=`<h3>${esc(l)}</h3>`+(ks.map(k=>`<button type="button" class="lrow" data-lcode="${esc(k.code)}"><b>${esc(k.code)}</b><small>${esc(TYPES[k.type][0])} · ${esc(stage(k))}${opNow(k)?" · "+esc(opNow(k)):""}</small></button>`).join("")||'<p class="note">Empty.</p>');
     document.querySelectorAll("#slist [data-lcode]").forEach(b=>b.onclick=()=>openDetails(b.dataset.lcode))});
@@ -984,7 +992,7 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="e0727cf770";
+const FM_BUILD="a859f4c607";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
