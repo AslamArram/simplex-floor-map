@@ -465,6 +465,18 @@ function fmForecastFrom(router,co2){
   const due=x=>x.due||"9999";
   return out.sort((a,b)=>a.lvl-b.lvl||a.best-b.best||due(a).localeCompare(due(b))||a.code.localeCompare(b.code));
 }
+// Owner 16 Dec 2026: "make the forecast as a separated tab in the work order sheet" (chose "Script every 4 hours").
+// The "Forecast" tab is already ranked by the server; this turns it back into the list the page shows. null = no usable tab.
+function fmForecastTab(values){const v=values||[],h=(v[0]||[]).map(x=>String(x??"").trim().toLowerCase()),c=n=>h.indexOf(n.toLowerCase());
+  if(c("Stage group")<0||c("Code")<0||c("Level")<0)return null;
+  const g=(r,n)=>{const i=c(n);return i<0?"":String(r[i]??"").trim()},out=[];let at="";
+  for(const r of v.slice(1)){const code=g(r,"Code");if(!code)continue;const type=g(r,"Type"),lvl=Number(g(r,"Level"));
+    at=at||g(r,"Updated");
+    out.push({code,type,client:g(r,"Client"),model:g(r,"Model"),due:fmIso(g(r,"Due Date")),
+      parts:type==="Router"?[["Base",g(r,"Base / Body")],["Gantry",g(r,"Gantry")]]:[["Body",g(r,"Base / Body")]],
+      specs:[["Base","Base code"],["Gantry","Gantry size"],["Head","Head"],["Shoulder","Shoulder"]].map(([l,n])=>[l,g(r,n)]).filter(x=>x[1]),
+      lvl:isNaN(lvl)?FC_ORDER.length+1:lvl,best:lvl})}
+  return out.length?{list:out,at}:null}
 
 // Snapshot 27 Nov 2026. Location and A/E/D % from 'Machine-Location'; work order code, due and arrival dates from the Work Order tabs.
 // Removed: markers 140, 142-148, 150, 153, 155, 157-160 (Due Date cell in Marker - Work Order reads DELIVERED).
@@ -973,11 +985,12 @@ async function openForecast(){
   mOpenFor="#fc";document.getElementById("mtitle").textContent="Forecast";document.getElementById("msub").textContent="";
   const mb=document.getElementById("mbody");
   if(typeof fetchForecast!=="function"){mb.innerHTML='<p class="note">Not available here.</p>';if(!mdlg.open)mdlg.showModal();return}
-  if(!FCAST||Date.now()-FCAST.t>300000){mb.innerHTML='<p class="note">Reading the Router and CO2 Data Base tabs…</p>';if(!mdlg.open)mdlg.showModal();
-    try{const r=await fetchForecast();FCAST={t:Date.now(),at:hhmm(new Date()),list:fmForecastFrom(r.router,r.co2)}}
+  if(!FCAST||Date.now()-FCAST.t>300000){mb.innerHTML='<p class="note">Reading the Forecast tab…</p>';if(!mdlg.open)mdlg.showModal();
+    try{const r=await fetchForecast(),ft=r.tab?fmForecastTab(r.tab):null;
+      FCAST=ft?{t:Date.now(),at:"Forecast tab, updated "+(ft.at||"?"),list:ft.list}:{t:Date.now(),at:"read "+hhmm(new Date())+" from the Data Base tabs",list:fmForecastFrom(r.router,r.co2)}}
     catch(e){if(mOpenFor==="#fc")mb.innerHTML=`<p class="note">Could not read the Data Base (${esc((e&&e.message)||e)}).</p>`;return}
     if(mOpenFor!=="#fc")return}
-  document.getElementById("msub").textContent="Factory 1 · read "+FCAST.at;
+  document.getElementById("msub").textContent="Factory 1 · "+FCAST.at;
   const ty=t=>FCAST.list.filter(x=>x.type===t);
   mb.innerHTML=`<p class="note">Most ready first. Painting is the reference: a Router counts by its later part, so Base and Gantry both have to be near painting. Order: ${FC_ORDER.slice().reverse().join(" → ")}. Marker left out.</p>`+
     `<h3>Router (${ty("Router").length})</h3>`+fcGroups(ty("Router"))+`<h3>CO2 (${ty("CO2").length})</h3>`+fcGroups(ty("CO2"));
@@ -1103,7 +1116,7 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="27f86173c5";
+const FM_BUILD="ee3c62f015";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
