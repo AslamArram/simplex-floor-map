@@ -1084,16 +1084,23 @@ const lbar=(()=>{const st=document.createElement("style");st.textContent=".lbar{
 let barOn=true; // first load and Refresh show the bar; the quiet 30-s updates do not
 let inFlight=false;
 let liveGot=false,copyAt="",liveFailed=false; // owner 7 Dec: the sheet script can take minutes; a saved copy (feed.json, every 10 min) shows at once
+// Owner 16 Dec 2026: "every time I close and open the app, even it's in the same hour, it's keep restoring the data. I needed to
+// restore the last capture it took." The last live answer is kept in this browser and shown the moment the page opens; when it
+// is under an hour old the page updates it quietly (no loading bar). Refresh still shows the bar.
+const CAP_KEY="fmLive1",CAP_FRESH=60*60000;let capAt=0;
+const capLabel=t=>{const d=new Date(t);return (d.toDateString()===new Date().toDateString()?"":d.toLocaleDateString("en-GB",{day:"numeric",month:"short"})+" ")+hhmm(d)};
+const cap0=(()=>{try{const c=JSON.parse(localStorage.getItem(CAP_KEY)||"null");return c&&c.at&&c.data?c:null}catch(e){return null}})();
+if(cap0&&Date.now()-cap0.at<CAP_FRESH)barOn=false;
 async function refresh(){
   if(inFlight){if(barOn){barOn=false;lbar.start()}return}inFlight=true;if(barOn){barOn=false;lbar.start()}let ok=false; // Refresh during a load: bar joins that load
-  try{const v=await feed();liveGot=true;ok=true;const ch=applyLive(v&&v.live,v&&v.techs);if(!applySheet(v&&v.grid)&&ch)render();setSync("Live · "+hhmm(new Date()))}
-  catch(e){liveFailed=true;setSync(copyAt&&!liveGot?"Sheet slow, showing saved copy of "+copyAt:"Sheet unreachable, showing last copy",1)}
+  try{const v=await feed();liveGot=true;ok=true;try{localStorage.setItem(CAP_KEY,JSON.stringify({at:Date.now(),data:v}))}catch(e){}const ch=applyLive(v&&v.live,v&&v.techs);if(!applySheet(v&&v.grid)&&ch)render();setSync("Live · "+hhmm(new Date()))}
+  catch(e){liveFailed=true;setSync(capAt&&!liveGot?"Sheet slow, showing last capture of "+capLabel(capAt):copyAt&&!liveGot?"Sheet slow, showing saved copy of "+copyAt:"Sheet unreachable, showing last copy",1)}
   finally{inFlight=false;lbar.end(ok)}
 }
 const COPY_BASES=["","https://raw.githubusercontent.com/AslamArram/simplex-floor-map/claude/project-thread-2m82ai/","https://raw.githubusercontent.com/AslamArram/simplex-floor-map/main/"]; // review bug 14: one more place to find the saved copy
 async function fileJson(name){for(const b of COPY_BASES){try{const r=await fetch(b+name,{cache:"no-cache"});if(r.ok)return await r.json()}catch(e){}}return null}
 async function loadFileFeed(){
-  const f=await fileJson("feed.json");if(!f||!f.data||liveGot)return;
+  const f=await fileJson("feed.json");if(!f||!f.data||liveGot||(capAt&&new Date(f.saved||0).getTime()<=capAt))return; // older than the last capture: keep the capture
   const d=new Date(f.saved||0);copyAt=isNaN(d)?"":(d.toDateString()===new Date().toDateString()?"":d.toLocaleDateString("en-GB",{day:"numeric",month:"short"})+" ")+hhmm(d);
   const ch=applyLive(f.data.live,f.data.techs);if(!applySheet(f.data.grid)&&ch)render();
   if(!liveGot)setSync(liveFailed?"Sheet slow, showing saved copy of "+copyAt:"Saved copy of "+copyAt+" · getting live…",liveFailed); // review 14 Dec: say how old the copy is
@@ -1116,12 +1123,13 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="ee3c62f015";
+const FM_BUILD="0b1f839f6c";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
 setInterval(checkNewBuild,10*60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkNewBuild()});
 setSync("Connecting…");loadFileFeed();refresh();setInterval(refresh,30000);loadFileSnap();setInterval(loadFileSnap,30*60000);
 buildPlan();render();
+if(cap0&&!liveGot){capAt=cap0.at;const ch=applyLive(cap0.data.live,cap0.data.techs);if(!applySheet(cap0.data.grid)&&ch)render();setSync("Last capture "+capLabel(cap0.at))}
 </script>
 </body></html>
