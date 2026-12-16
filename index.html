@@ -742,7 +742,7 @@ function renderPhone(){
   if(pMove&&!cards.some(k=>k.code===pMove))pMove=null;
   let h=pMove?`<div class="pmvbar">Moving <b>${esc(pMove)}</b>: tap a block or area<button type="button" data-pmcancel>Cancel</button></div>`:"";
   h+=`<div class="psum"><span>${cs.length} machines</span>${lateN?`<span class="bad">${lateN} late</span>`:""}<span>${cs.filter(k=>!k.loc).length} not placed</span></div>`;
-  h+='<div class="pm${pMove?" moving":""}"><div></div><div class="ph">C</div><div class="ph">B</div><div class="ph">A</div>';
+  h+='<div class="pm'+(pMove?" moving":"")+'"><div></div><div class="ph">C</div><div class="ph">B</div><div class="ph">A</div>';
   COLS.forEach(c=>{h+=`<div class="pn">${c}</div>`;["C","B","A"].forEach(l=>{const loc=l+c;if(!validLoc(loc)){h+="<div></div>";return}
     const ks=at(loc),zc=zone(l,c)[1];
     h+=`<button type="button" class="pb${ks.length?" has":""}${pSel===loc?" on":""}${ks.some(k=>lateDays(k)>0)?" late":""}" data-ploc="${loc}" style="--zc:var(${zc})" aria-label="${loc}, ${ks.length} machines"><span>${loc}</span><b>${ks.length||""}</b></button>`})});
@@ -1009,7 +1009,7 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="45e9aacb85";
+const FM_BUILD="ff12b4b81f";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
