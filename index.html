@@ -439,9 +439,9 @@ function fmTrackerFrom(values){
 if(typeof module!=="undefined")module.exports={fmPct,fmIso,fmExitFrom,fmLiveFrom,fmDataFrom,fmLateFrom,fmTrackerFrom,FM_WO};
 // ---- Owner 16 Dec 2026: Forecast. "The most readiness machines in factory 1 ... The painting is our reference for all
 // products." Router: Base (H) and Gantry (I) both count; CO2: Body (I). Marker left out (owner). Only location = factory 1.
-// FC_ORDER = stage words from the nearest to painting down. Owner 16 Dec: "MO, RFM, RFW, RFR, RFP, PAINT".
-// Any other word (CO2 "FM" for now) is listed last as "order not set".
-const FC_ORDER=["PAINT","RFP","RFR","RFW","RFM","MO"];
+// FC_ORDER = stage words from the nearest to painting down. Owner 16 Dec: "MO, RFM, RFW, RFR, RFP, PAINT"; CO2 FM
+// "Between MO and RFM". Any other word is listed last as "order not set".
+const FC_ORDER=["PAINT","RFP","RFR","RFW","RFM","FM","MO"];
 const FC_NAME={PAINT:"At painting",RFP:"Ready for painting"};
 const FC_SKIP=/^(OUT|CANCELL?ED|HOLD|DELIV|DELVI\.?|DELIVERED)$/;
 function fcWord(v){const s=String(v??"").trim().toUpperCase().replace(/\s+/g," ");return s==="RF PAINT"?"RFP":s}
@@ -1103,7 +1103,7 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="99c0ea6f7a";
+const FM_BUILD="27f86173c5";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
