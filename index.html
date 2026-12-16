@@ -287,6 +287,19 @@ h1{background:linear-gradient(90deg,#fff,#a5b4fc);-webkit-background-clip:text;c
 .lcat{margin:8px 0 12px;border:1px solid var(--line);border-radius:12px;padding:4px 10px 8px}
 .lcat>summary{cursor:pointer;font:700 1.05rem var(--display);padding:8px 2px;list-style-position:inside}
 .lmon{font:600 .8rem var(--mono);color:var(--muted);margin:10px 2px 2px;text-transform:uppercase;letter-spacing:.04em}
+
+/* Owner 16 Dec 2026: four main specs on the card, and the Forecast list */
+.specs{display:flex;flex-wrap:wrap;gap:3px 5px;margin:3px 0 1px;font:600 .68rem var(--mono)}
+.specs span{border:1px solid var(--line);border-radius:6px;padding:1px 5px;white-space:nowrap}
+.specs i{font-style:normal;color:var(--muted);font-weight:500;margin-right:4px}
+.pt .specs{margin:4px 0 2px}
+.lrow .specs,.fcparts{grid-column:1/-1}
+.fcparts{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0}
+.fcp{font:700 .78rem var(--mono);border-radius:6px;padding:2px 7px;background:var(--surface-2,rgba(127,127,127,.15))}
+.fcp i{font-style:normal;font-weight:500;color:var(--muted);margin-right:5px}
+.fcp.paint{background:#1f9d55;color:#fff}.fcp.paint i{color:#e6f6ec}
+.fcp.rfp{background:#d39e00;color:#111}.fcp.rfp i{color:#333}
+@media (max-width:700px){.specs{font-size:.74rem}.fcp{font-size:.85rem}}
 </style>
 <div class="top">
   <h1>Factory B Floor Map</h1>
@@ -295,6 +308,7 @@ h1{background:linear-gradient(90deg,#fff,#a5b4fc);-webkit-background-clip:text;c
   <button id="dlbtn" type="button" title="Save the view-only map as a file that opens in any browser" hidden>Download app</button>
   <button id="refbtn" type="button" title="Read the latest data from the sheet now">Refresh</button>
   <button id="latebtn" type="button" title="Machines late or due in the next 30 days">Late &amp; upcoming</button>
+  <button id="fcbtn" type="button" title="Factory 1 machines nearest to painting">Forecast</button>
   <button id="kpibtn" type="button" title="Numbers and alerts for the whole floor">KPIs &amp; alerts</button>
   <input id="search" class="search" type="search" placeholder="Find machine code…" autocomplete="off" aria-label="Find machine code"><span class="note" id="searchcnt"></span>
   <span class="note">Not to scale. Locations live from the "Floor Map" sheet tab (checked every 30 s); <span id="livenote">A / E / D % and dates copied 27 Nov 2026.</span><span class="editnote"> Drag a card, or tap a card then tap a column.</span></span>
@@ -423,6 +437,34 @@ function fmTrackerFrom(values){
   return out;
 }
 if(typeof module!=="undefined")module.exports={fmPct,fmIso,fmExitFrom,fmLiveFrom,fmDataFrom,fmLateFrom,fmTrackerFrom,FM_WO};
+// ---- Owner 16 Dec 2026: Forecast. "The most readiness machines in factory 1 ... The painting is our reference for all
+// products." Router: Base (H) and Gantry (I) both count; CO2: Body (I). Marker left out (owner). Only location = factory 1.
+// FC_ORDER = stage words from the nearest to painting down. Owner 16 Dec: "MO, RFM, RFW, RFR, RFP, PAINT".
+// Any other word (CO2 "FM" for now) is listed last as "order not set".
+const FC_ORDER=["PAINT","RFP","RFR","RFW","RFM","MO"];
+const FC_NAME={PAINT:"At painting",RFP:"Ready for painting"};
+const FC_SKIP=/^(OUT|CANCELL?ED|HOLD|DELIV|DELVI\.?|DELIVERED)$/;
+function fcWord(v){const s=String(v??"").trim().toUpperCase().replace(/\s+/g," ");return s==="RF PAINT"?"RFP":s}
+function fcLevel(w){const i=FC_ORDER.indexOf(w);return i<0?FC_ORDER.length:i}
+// values = a Data Base tab read from column A (header row first). Returns [{code,type,client,model,due,parts:[[name,word]],specs,lvl,best}]
+function fmForecastFrom(router,co2){
+  const out=[];
+  const take=(values,type,partCols,model,specCols)=>{const h=((values||[])[0]||[]).map(x=>String(x??"").trim().toLowerCase()),col=n=>h.indexOf(n.toLowerCase());
+    const iC=col("Code"),iN=col("Name"),iD=col("Due Date"),iL=col("location"),iM=col(model);
+    if(iC<0||iL<0)return;
+    for(let i=1;i<values.length;i++){const r=values[i]||[],g=j=>j<0?"":String(r[j]??"").trim();
+      if(!g(iC)||g(iL).toLowerCase()!=="factory 1")continue;
+      const parts=partCols.map(p=>[p,fcWord(g(col(p)))]);
+      if(parts.every(p=>!p[1])||parts.some(p=>FC_SKIP.test(p[1])))continue;
+      const lv=parts.map(p=>p[1]?fcLevel(p[1]):FC_ORDER.length+1);
+      out.push({code:g(iC),type,client:g(iN),model:g(iM),due:fmIso(g(iD)),parts,
+        specs:(specCols||[]).map(([l,c])=>[l,g(col(c))]).filter(([l,v])=>v&&!/^(none|#n\/a)$/i.test(v)),
+        lvl:Math.max(...lv),best:Math.min(...lv)})}};
+  take(router,"Router",["Base","Gantry"],"Model",[["Base","Base code"],["Gantry","Gant.Size"],["Head","HEAD"],["Shoulder","G-Sh"]]);
+  take(co2,"CO2",["Body"],"Size");
+  const due=x=>x.due||"9999";
+  return out.sort((a,b)=>a.lvl-b.lvl||a.best-b.best||due(a).localeCompare(due(b))||a.code.localeCompare(b.code));
+}
 
 // Snapshot 27 Nov 2026. Location and A/E/D % from 'Machine-Location'; work order code, due and arrival dates from the Work Order tabs.
 // Removed: markers 140, 142-148, 150, 153, 155, 157-160 (Due Date cell in Marker - Work Order reads DELIVERED).
@@ -500,6 +542,14 @@ function opNow(k){const o=opsOf(k);if(!o)return"";if(o.every(x=>x.state==="done"
   const on=o.filter(x=>x.state==="on");return on.length?on[on.length-1].n:"Not started"}
 function opsHtml(k){const o=opsOf(k);if(!o)return"";
   return `<div class="ops">${o.map((x,i)=>`<span class="op ${x.state}" title="${esc(x.n)}${x.state==="done"?" · done":x.state==="on"?" · started":" · not started"}${x.start?" · start "+esc(fmt(x.start)):""}${x.finish?" · finish "+esc(fmt(x.finish)):""}">${OPS_SHORT[i]}</span>`).join("")}</div>`}
+// Owner 16 Dec 2026: the four main specs on the card (base size, gantry size, head type, gantry shoulder), from the
+// machine's Data Base row in the saved copy (Router - Data Base: L Base code, J Gant.Size, N HEAD, M G-Sh).
+const SPEC_COLS=[["Base","Base code"],["Gantry","Gant.Size"],["Head","HEAD"],["Shoulder","G-Sh"]];
+function specsOf(k){const s=(typeof snapGet==="function")&&(snapGet(dbKey(k))||snapGet(k.code)||(k.stock&&snapGet(k.stock)));
+  const f=s&&s.det&&Array.isArray(s.det.fields)?s.det.fields:null;if(!f)return[];
+  const get=n=>{const x=f.find(y=>String(y[0]).trim().toLowerCase()===n.toLowerCase());return x?String(x[1]??"").trim():""};
+  return SPEC_COLS.map(([l,c])=>[l,get(c)]).filter(([l,v])=>v&&!/^(none|#n\/a|-+)$/i.test(v))}
+const specsHtml=sp=>sp&&sp.length?`<div class="specs">${sp.map(([l,v])=>`<span><i>${esc(l)}</i>${esc(v)}</span>`).join("")}</div>`:"";
 // Phase 2 (review bug 10): owner rules checked on the whole map, also for codes typed straight into the sheet tab
 function ruleBreaks(){const out=[],by={};cards.forEach(k=>{if(k.loc&&k.loc!=="DL")(by[k.loc]=by[k.loc]||[]).push(k)});
   for(const [loc,ks] of Object.entries(by)){
@@ -559,7 +609,7 @@ function cardEl(k){
   const e=document.createElement("div");e.className="card"+(selected===k.code?" sel":"");e.tabIndex=0;e.draggable=!VIEW;
   e.dataset.code=k.code;e.style.setProperty("--cc",`var(${tc})`);
   const bar=(l,v)=>`<div><span>${l} </span>${v==null?"–":v+"%"}<i><s style="width:${v||0}%"></s></i></div>`;
-  e.innerHTML=`${PHOTO[k.type]?`<img class="pic" src="${PHOTO[k.type]}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:""}<div class="row"><span class="code">${titleHtml(k)}</span><span class="type">${tn}${k.size?" "+esc(k.size):""}</span><button type="button" class="info" data-info="${esc(k.code)}" title="Machine details" aria-label="Machine details">i</button></div>
+  e.innerHTML=`${PHOTO[k.type]?`<img class="pic" src="${PHOTO[k.type]}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:""}<div class="row"><span class="code">${titleHtml(k)}</span><span class="type">${tn}${k.size?" "+esc(k.size):""}</span><button type="button" class="info" data-info="${esc(k.code)}" title="Machine details" aria-label="Machine details">i</button></div>${specsHtml(specsOf(k))}
    <div class="stage"><b>${stage(k)}</b>${opNow(k)?` · <span class="opnow">${esc(opNow(k))}</span>`:""}</div>${!k.loc&&k.was?`<div class="stage wasnote">Was in ${esc(locName(k.was.loc))} until ${esc(fmt(k.was.day))}</div>`:""}<div class="stage">${[k.arr?"Arr "+fmt(k.arr):"",k.due?"Due "+fmt(k.due)+(lateDays(k)?` <span class="late">${lateDays(k)}d late</span>`:""):"",inFactory(k)!=null?inFactory(k)+" d in factory":""].filter(x=>x).join(" · ")}</div>${k.techs&&k.techs.length?`<div class="techrow"><button type="button" class="techbtn" data-tech="${esc(k.code)}">Tech (${k.techs.length})</button></div>${techOpen.has(k.code)?`<div class="stage tech">${k.techs.map(t=>`<div><b>${esc(t[1])}d</b> ${esc(t[0])}</div>`).join("")}</div>`:""}`:""}${k.loc==="S"?`<div class="stored">Stored ${k.stored?fmt(k.stored):"date unknown"}</div>`:""}${shipTxt(k)?`<div class="ship${shipPast(k)?" past":""}">${shipTxt(k)}</div>`:""}
    <div class="bars">${bar("A",k.a)}${bar("E",k.e)}${bar("D",k.d)}</div>${opsHtml(k)}`;
   if(BREAKS.some(b=>b.codes.includes(k.code)))e.classList.add("warn");
@@ -762,7 +812,7 @@ function renderPhone(){
   h+=`<div class="plt">${title}<small>${list.length} · tap a block above</small></div><div class="pl">`;
   h+=list.length?list.map(k=>{const [tn,tc]=TYPES[k.type],ld=lateDays(k),mb=v=>`<i><s style="width:${v||0}%"></s></i>`;
     return (VIEW?"":'<div class="prw">')+`<button type="button" class="pr" data-pcode="${esc(k.code)}" style="--cc:var(${tc})">${PHOTO[k.type]?`<img src="${PHOTO[k.type]}" alt="" loading="lazy" onerror="this.remove()">`:`<span class="pi">${tn}</span>`}
-      <span class="pt"><span class="pc">${titleHtml(k)}<small>${k.loc?esc(locName(k.loc)):"Not placed"}</small></span>
+      <span class="pt"><span class="pc">${titleHtml(k)}<small>${k.loc?esc(locName(k.loc)):"Not placed"}</small></span>${specsHtml(specsOf(k))}
       <span class="ps" style="display:block">${stage(k)}${opNow(k)?` · <span class="opnow">${esc(opNow(k))}</span>`:""}${k.due?" · Due "+fmt(k.due):""}${ld?` · <em>${ld}d late</em>`:""}</span>${shipTxt(k)?`<span class="ps pship" style="display:block">${shipTxt(k)}</span>`:""}
       <span class="pbar">${mb(k.a)}${mb(k.e)}${mb(k.d)}</span>${opsHtml(k)}${BREAKS.some(b=>b.codes.includes(k.code))?`<span class="ps pwarn" style="display:block">${esc(BREAKS.find(b=>b.codes.includes(k.code)).msg)}</span>`:""}</span></button>`+(VIEW?"":`<button type="button" class="pmv${pMove===k.code?" on":""}" data-pmove="${esc(k.code)}">${pMove===k.code?"Moving":"Move"}</button></div>`)}).join(""):`<div class="pempty">No machines here.</div>`;
   ph.innerHTML=h+"</div>";
@@ -907,6 +957,34 @@ async function openLate(){
   if(!mdlg.open)mdlg.showModal();
 }
 document.getElementById("latebtn").onclick=()=>openLate();
+// Owner 16 Dec 2026: Forecast = Factory 1 machines nearest to painting (Router: Base and Gantry both; CO2: Body). Marker left out.
+const fcCard=x=>{const u=x.code.toUpperCase();return cards.find(c=>[c.code,c.wo,c.stock].some(v=>v&&v.toUpperCase()===u))};
+const fcName=l=>l<FC_ORDER.length?(FC_NAME[FC_ORDER[l]]||"Worst part at "+FC_ORDER[l]):l===FC_ORDER.length?"Stage order not set":"No stage";
+function fcRow(x){const k=fcCard(x),d=x.due?lDays(x.due):null;
+  return `<button type="button" class="lrow fcrow" data-lcode="${esc(k?k.code:"")}"><b>${esc(x.code)} <span class="note">${esc(x.type)}${x.model?" "+esc(x.model):""}</span></b>`+
+    `<span class="r">${x.due?"due "+esc(fmt(x.due))+(d<0?` · <span class="bad">${-d} d late</span>`:` · in ${d} d`):"no due date"}</span>`+
+    `<span class="fcparts">${x.parts.map(([p,w])=>`<span class="fcp${w==="PAINT"?" paint":w==="RFP"?" rfp":""}"><i>${esc(p)}</i>${esc(w||"–")}</span>`).join("")}</span>`+
+    specsHtml(x.specs)+`<small>${esc(x.client)}${k&&k.loc?" · on map "+esc(k.loc):""}</small></button>`}
+function fcGroups(list){if(!list.length)return'<p class="note">No Router or CO2 machine in Factory 1 at a stage.</p>';
+  const by={};list.forEach(x=>(by[x.lvl]=by[x.lvl]||[]).push(x));
+  return Object.keys(by).map(Number).sort((a,b)=>a-b).map(l=>`<details class="lcat"${l<=1?" open":""}><summary>${esc(fcName(l))} <span class="note">${by[l].length}</span></summary>${by[l].map(fcRow).join("")}</details>`).join("")}
+let FCAST=null;
+async function openForecast(){
+  mOpenFor="#fc";document.getElementById("mtitle").textContent="Forecast";document.getElementById("msub").textContent="";
+  const mb=document.getElementById("mbody");
+  if(typeof fetchForecast!=="function"){mb.innerHTML='<p class="note">Not available here.</p>';if(!mdlg.open)mdlg.showModal();return}
+  if(!FCAST||Date.now()-FCAST.t>300000){mb.innerHTML='<p class="note">Reading the Router and CO2 Data Base tabs…</p>';if(!mdlg.open)mdlg.showModal();
+    try{const r=await fetchForecast();FCAST={t:Date.now(),at:hhmm(new Date()),list:fmForecastFrom(r.router,r.co2)}}
+    catch(e){if(mOpenFor==="#fc")mb.innerHTML=`<p class="note">Could not read the Data Base (${esc((e&&e.message)||e)}).</p>`;return}
+    if(mOpenFor!=="#fc")return}
+  document.getElementById("msub").textContent="Factory 1 · read "+FCAST.at;
+  const ty=t=>FCAST.list.filter(x=>x.type===t);
+  mb.innerHTML=`<p class="note">Most ready first. Painting is the reference: a Router counts by its later part, so Base and Gantry both have to be near painting. Order: ${FC_ORDER.slice().reverse().join(" → ")}. Marker left out.</p>`+
+    `<h3>Router (${ty("Router").length})</h3>`+fcGroups(ty("Router"))+`<h3>CO2 (${ty("CO2").length})</h3>`+fcGroups(ty("CO2"));
+  mb.querySelectorAll("[data-lcode]").forEach(b=>b.onclick=()=>{if(b.dataset.lcode)openDetails(b.dataset.lcode)});
+  if(!mdlg.open)mdlg.showModal();
+}
+{const fb=document.getElementById("fcbtn");if(fb)fb.onclick=()=>openForecast();}
 {const sb=document.getElementById("schembtn");if(sb)sb.onclick=()=>openSchematic();const kb=document.getElementById("kpibtn");if(kb)kb.onclick=()=>openKpis();}
 // Phase 3 (review bug 20): Enter works like a tap on a card, a block or an area (keyboard use)
 document.addEventListener("keydown",e=>{if(e.key!=="Enter"||e.target.closest("input,button,textarea,select,a,#mdlg"))return;
@@ -1007,7 +1085,8 @@ async function loadFileFeed(){
   const ch=applyLive(f.data.live,f.data.techs);if(!applySheet(f.data.grid)&&ch)render();
   if(!liveGot)setSync(liveFailed?"Sheet slow, showing saved copy of "+copyAt:"Saved copy of "+copyAt+" · getting live…",liveFailed); // review 14 Dec: say how old the copy is
 }
-const fetchLate=()=>feed({q:"late"}); // owner 9 Dec: made on request when the saved copy has no list yet
+const fetchLate=()=>feed({q:"late"});
+const fetchForecast=()=>feed({q:"forecast"},90000); // owner 16 Dec 2026: {router, co2} = Factory 1 rows of the two Data Base tabs // owner 9 Dec: made on request when the saved copy has no list yet
 // Owner 15 Dec 2026 ("the data doesn't come, still loading"): details opened before the saved copy (snap.json) arrived went to
 // the slow sheet and waited up to 6 min. Now they wait for the copy first (max 20 s), and the sheet gets 90 s, then a clear message.
 let snapDone;const snapReady=new Promise(r=>snapDone=r);
@@ -1024,7 +1103,7 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="7942ee8a05";
+const FM_BUILD="99c0ea6f7a";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
