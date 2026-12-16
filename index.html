@@ -283,6 +283,10 @@ h1{background:linear-gradient(90deg,#fff,#a5b4fc);-webkit-background-clip:text;c
   .pmvbar button{padding:6px 12px;border-radius:10px}
   .pm.moving .pb{border-style:solid}
 }
+/* Owner 16 Dec 2026: Late & upcoming grouped by machine type, then by due month */
+.lcat{margin:8px 0 12px;border:1px solid var(--line);border-radius:12px;padding:4px 10px 8px}
+.lcat>summary{cursor:pointer;font:700 1.05rem var(--display);padding:8px 2px;list-style-position:inside}
+.lmon{font:600 .8rem var(--mono);color:var(--muted);margin:10px 2px 2px;text-transform:uppercase;letter-spacing:.04em}
 </style>
 <div class="top">
   <h1>Factory B Floor Map</h1>
@@ -879,6 +883,14 @@ function lateRow(x,late){const d=lDays(x.due),k=lateCard(x);
   const fc=x.arrived?(x.forecast?"forecast "+fmt(x.forecast):""):"not arrived";
   return `<button type="button" class="lrow" data-lcode="${esc(k?k.code:"")}"><b>${esc(x.code)}${x.stock?` <span class="note">${esc(x.stock)}</span>`:""}</b><span class="r">due ${esc(fmt(x.due))} · ${when}</span>
     <small>${esc(x.type)} · ${esc(x.now)} (${x.doneN}/${x.total||6}) · ${esc(fc)}${x.verdict?" · "+esc(x.verdict):""}${k&&k.loc?" · on map "+esc(k.loc):""}</small></button>`}
+// Owner 16 Dec 2026: "Make a categories and make it under the category per month": grouped by machine type, then by due month
+const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function lateMonth(due){const d=new Date(due);return isNaN(d)?["~","No due date"]:[d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"),MONTHS[d.getMonth()]+" "+d.getFullYear()]}
+function lateGroups(list,late){if(!list.length)return'<p class="note">None.</p>';
+  const by={};list.forEach(x=>{const t=x.type||"Other";(by[t]=by[t]||[]).push(x)});
+  return Object.keys(by).sort((a,b)=>by[b].length-by[a].length||a.localeCompare(b)).map(t=>{
+    const ms={};by[t].forEach(x=>{const [key,name]=lateMonth(x.due);(ms[key]=ms[key]||{name,xs:[]}).xs.push(x)});
+    return `<details class="lcat" open><summary>${esc(t)} <span class="note">${by[t].length}</span></summary>`+Object.keys(ms).sort().map(m=>`<div class="lmon">${esc(ms[m].name)} <span class="note">${ms[m].xs.length}</span></div>`+ms[m].xs.map(x=>lateRow(x,late)).join("")).join("")+"</details>"}).join("")}
 async function openLate(){
   mOpenFor="#late";document.getElementById("mtitle").textContent="Late & upcoming";
   const mb=document.getElementById("mbody");
@@ -886,8 +898,8 @@ async function openLate(){
   if(!LATE){document.getElementById("msub").textContent="";mb.innerHTML='<p class="note">Not ready yet. The list is made with the data refresh (every 4 hours, or Refresh on the sheet map).</p>';if(!mdlg.open)mdlg.showModal();return}
   document.getElementById("msub").textContent="As of "+LATE.asOf;
   const sl=typeof makeLateSlides==="function"?'<p><button type="button" id="lslides">Make slides</button> <span class="note" id="lslnote"></span></p>':"";
-  mb.innerHTML=sl+`<h3>Late (${LATE.late.length})</h3>`+(LATE.late.map(x=>lateRow(x,1)).join("")||'<p class="note">None.</p>')+
-    `<h3>Due in the next ${LATE.ahead} days (${LATE.upcoming.length})</h3>`+(LATE.upcoming.map(x=>lateRow(x,0)).join("")||'<p class="note">None.</p>')+
+  mb.innerHTML=sl+`<h3>Late (${LATE.late.length})</h3>`+lateGroups(LATE.late,1)+
+    `<h3>Due in the next ${LATE.ahead} days (${LATE.upcoming.length})</h3>`+lateGroups(LATE.upcoming,0)+
     '<p class="note">Late = due date passed, not packaged. Forecast = today + typical days of the stages left. Same rules as Report window &gt; Late &amp; upcoming.</p>';
   mb.querySelectorAll("[data-lcode]").forEach(b=>b.onclick=()=>{if(b.dataset.lcode)openDetails(b.dataset.lcode)});
   const lb=document.getElementById("lslides");if(lb)lb.onclick=async()=>{const n=document.getElementById("lslnote");lb.disabled=true;n.textContent="Building the deck, about a minute…";
@@ -1012,7 +1024,7 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="35d0a24d91";
+const FM_BUILD="7942ee8a05";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
