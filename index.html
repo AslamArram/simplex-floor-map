@@ -232,7 +232,6 @@ h1{background:linear-gradient(90deg,#fff,#a5b4fc);-webkit-background-clip:text;c
 #breakbtn{cursor:pointer}
 .cell.warn{outline:2px dashed var(--late);outline-offset:-2px}
 .card.warn{box-shadow:0 0 0 2px var(--late)}
-body.phone .totals{display:none}
 
 /* Phase 3 (16 Dec 2026): legend, schematic, moves */
 .legend .lg-op,.legend .lg-warn{display:inline-flex;align-items:center}
@@ -267,8 +266,12 @@ body.phone .totals{display:none}
 @media (max-width:700px){
   .schemwrap .schem{min-width:620px}
   .mdlg{width:calc(100vw - 16px);max-height:88vh}
-  .totals{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 0 12px;padding-bottom:2px}
-  .tot{font-size:.8rem;padding:4px 10px}
+  .totals{gap:8px;margin:4px 0 14px}
+  .tot{font-size:.8rem;padding:6px 12px}
+  .pb.warn{outline:2px dashed var(--late);outline-offset:-2px}
+  .pr .ops{margin-top:8px;gap:3px}
+  .pr .op{font-size:.68rem;line-height:1.7;border-radius:4px}
+  .pr .pwarn{color:var(--late);font-weight:600;margin-top:4px}
 }
 /* Owner 16 Dec 2026: editor on a phone uses the same mini grid as the web page; Move button, then tap a block */
 @media (max-width:700px){
@@ -741,11 +744,11 @@ function renderPhone(){
   const at=l=>cards.filter(k=>k.loc===(l==="_"?"":l)), lateN=cs.filter(k=>lateDays(k)>0).length;
   if(pMove&&!cards.some(k=>k.code===pMove))pMove=null;
   let h=pMove?`<div class="pmvbar">Moving <b>${esc(pMove)}</b>: tap a block or area<button type="button" data-pmcancel>Cancel</button></div>`:"";
-  h+=`<div class="psum"><span>${cs.length} machines</span>${lateN?`<span class="bad">${lateN} late</span>`:""}<span>${cs.filter(k=>!k.loc).length} not placed</span></div>`;
+  if(!(document.getElementById("totals")||{}).innerHTML)h+=`<div class="psum"><span>${cs.length} machines</span>${lateN?`<span class="bad">${lateN} late</span>`:""}<span>${cs.filter(k=>!k.loc).length} not placed</span></div>`;
   h+='<div class="pm'+(pMove?" moving":"")+'"><div></div><div class="ph">C</div><div class="ph">B</div><div class="ph">A</div>';
   COLS.forEach(c=>{h+=`<div class="pn">${c}</div>`;["C","B","A"].forEach(l=>{const loc=l+c;if(!validLoc(loc)){h+="<div></div>";return}
     const ks=at(loc),zc=zone(l,c)[1];
-    h+=`<button type="button" class="pb${ks.length?" has":""}${pSel===loc?" on":""}${ks.some(k=>lateDays(k)>0)?" late":""}" data-ploc="${loc}" style="--zc:var(${zc})" aria-label="${loc}, ${ks.length} machines"><span>${loc}</span><b>${ks.length||""}</b></button>`})});
+    h+=`<button type="button" class="pb${ks.length?" has":""}${pSel===loc?" on":""}${ks.some(k=>lateDays(k)>0)?" late":""}${BREAKS.some(b=>b.loc===loc)?" warn":""}" data-ploc="${loc}" style="--zc:var(${zc})" aria-label="${loc}, ${ks.length} machines"><span>${loc}</span><b>${ks.length||""}</b></button>`})});
   h+='</div><div class="pas">'+PAREAS.map(([l,n])=>`<button type="button" class="pa${pSel===l?" on":""}" data-ploc="${l}">${n}<b>${at(l).length}</b></button>`).join("")+(VIEW?"":'<button type="button" class="pa" data-pschem>Floor schematic</button>')+"</div>";
   const q=searchEl.value.trim().toUpperCase();
   let list,title;
@@ -756,8 +759,8 @@ function renderPhone(){
   h+=list.length?list.map(k=>{const [tn,tc]=TYPES[k.type],ld=lateDays(k),mb=v=>`<i><s style="width:${v||0}%"></s></i>`;
     return (VIEW?"":'<div class="prw">')+`<button type="button" class="pr" data-pcode="${esc(k.code)}" style="--cc:var(${tc})">${PHOTO[k.type]?`<img src="${PHOTO[k.type]}" alt="" loading="lazy" onerror="this.remove()">`:`<span class="pi">${tn}</span>`}
       <span class="pt"><span class="pc">${titleHtml(k)}<small>${k.loc?esc(locName(k.loc)):"Not placed"}</small></span>
-      <span class="ps" style="display:block">${stage(k)}${k.due?" · Due "+fmt(k.due):""}${ld?` · <em>${ld}d late</em>`:""}</span>${shipTxt(k)?`<span class="ps pship" style="display:block">${shipTxt(k)}</span>`:""}
-      <span class="pbar">${mb(k.a)}${mb(k.e)}${mb(k.d)}</span></span></button>`+(VIEW?"":`<button type="button" class="pmv${pMove===k.code?" on":""}" data-pmove="${esc(k.code)}">${pMove===k.code?"Moving":"Move"}</button></div>`)}).join(""):`<div class="pempty">No machines here.</div>`;
+      <span class="ps" style="display:block">${stage(k)}${opNow(k)?` · <span class="opnow">${esc(opNow(k))}</span>`:""}${k.due?" · Due "+fmt(k.due):""}${ld?` · <em>${ld}d late</em>`:""}</span>${shipTxt(k)?`<span class="ps pship" style="display:block">${shipTxt(k)}</span>`:""}
+      <span class="pbar">${mb(k.a)}${mb(k.e)}${mb(k.d)}</span>${opsHtml(k)}${BREAKS.some(b=>b.codes.includes(k.code))?`<span class="ps pwarn" style="display:block">${esc(BREAKS.find(b=>b.codes.includes(k.code)).msg)}</span>`:""}</span></button>`+(VIEW?"":`<button type="button" class="pmv${pMove===k.code?" on":""}" data-pmove="${esc(k.code)}">${pMove===k.code?"Moving":"Move"}</button></div>`)}).join(""):`<div class="pempty">No machines here.</div>`;
   ph.innerHTML=h+"</div>";
 }
 document.addEventListener("click",e=>{
@@ -1009,7 +1012,7 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="ff12b4b81f";
+const FM_BUILD="35d0a24d91";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
