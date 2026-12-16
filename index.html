@@ -217,18 +217,65 @@ h1{background:linear-gradient(90deg,#fff,#a5b4fc);-webkit-background-clip:text;c
 .dur tr.dep td{background:rgba(124,156,255,.10)!important}
 .pb.late,.pb.has.late{box-shadow:inset 0 -3px 0 var(--late),0 0 14px color-mix(in srgb,var(--zc) 35%,transparent)} /* review 14 Dec: late mark was hidden by the glow */
 
-</style>
+/* Phase 2 (16 Dec 2026): operations strip, floor totals, rule breaks, "was in" note */
+.ops{display:flex;gap:2px;margin-top:4px}
+.op{flex:1;font-size:.55rem;line-height:1.5;text-align:center;border-radius:2px;border:1px solid color-mix(in srgb,var(--cc,var(--plain)) 45%,transparent);color:var(--muted);overflow:hidden;white-space:nowrap}
+.op.on{background:color-mix(in srgb,var(--accent) 30%,transparent);color:inherit}
+.op.done{background:color-mix(in srgb,var(--ok) 45%,transparent);color:inherit}
+.opnow{color:var(--accent)}
+.wasnote{color:var(--muted);font-style:italic}
+.totals{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px;font-size:.75rem}
+.tot{padding:2px 8px;border-radius:999px;border:1px solid color-mix(in srgb,var(--muted) 35%,transparent);color:var(--muted)}
+.tot b{color:inherit;font-weight:700}
+.tot.op{border-color:color-mix(in srgb,var(--accent) 50%,transparent)}
+.tot.bad{border-color:var(--late);color:var(--late)}
+#breakbtn{cursor:pointer}
+.cell.warn{outline:2px dashed var(--late);outline-offset:-2px}
+.card.warn{box-shadow:0 0 0 2px var(--late)}
+body.phone .totals{display:none}
 
+/* Phase 3 (16 Dec 2026): legend, schematic, moves */
+.legend .lg-op,.legend .lg-warn{display:inline-flex;align-items:center}
+.legend .lg-op::before{content:"";width:14px;height:9px;border-radius:2px;margin-right:4px}
+.legend .lg-op.on::before{background:color-mix(in srgb,var(--accent) 30%,transparent);border:1px solid var(--accent)}
+.legend .lg-op.done::before{background:color-mix(in srgb,var(--ok) 45%,transparent);border:1px solid var(--ok)}
+.legend .lg-warn::before{content:"";width:9px;height:9px;margin-right:4px;outline:2px dashed var(--late)}
+.schem{width:100%;height:auto;color:var(--muted);font-family:inherit}
+.schem .sfloor{fill:none;stroke:var(--line);stroke-width:2}
+.schem .scol{stroke:var(--line);stroke-dasharray:4 4}
+.schem text{fill:currentColor;font-size:11px;text-anchor:middle}
+.schem .sl{text-anchor:start;font-size:11px}
+.schem .sh{font-size:16px;font-weight:700;fill:var(--ink)}
+.schem .sb rect{fill:color-mix(in srgb,var(--zc) 18%,transparent);stroke:var(--zc);cursor:pointer}
+.schem .sb.warn rect{stroke:var(--late);stroke-dasharray:5 3;stroke-width:2}
+.schem .sc{font-size:20px;font-weight:700;fill:var(--ink)}
+.schem .sc.late{fill:var(--late)}
+.schem .sa rect{fill:none;stroke:var(--muted)}
+.schem .f1 rect{stroke-dasharray:6 4}
+.schem .sarr{stroke:var(--accent);stroke-width:2;color:var(--accent)}
+.moves{margin:0;padding-left:18px;font-size:.8rem}
+
+/* Phase 4 (16 Dec 2026): KPIs and alerts */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.kpis div{border:1px solid var(--line);border-radius:8px;padding:8px;font-size:.75rem;color:var(--muted)}
+.kpis b{display:block;font-size:1.5rem;color:var(--ink)}
+.kpis b.bad,.alerts li{color:var(--late)}
+.alerts{margin:0;padding-left:18px}
+.tscroll{overflow-x:auto}
+</style>
 <div class="top">
   <h1>Factory B Floor Map</h1>
   <span class="tag sync" id="sync">Loading…</span>
   <button id="savebtn" class="savebtn" type="button" disabled>Saved</button>
+  <button id="dlbtn" type="button" title="Save the view-only map as a file that opens in any browser" hidden>Download app</button>
   <button id="refbtn" type="button" title="Read the latest data from the sheet now">Refresh</button>
   <button id="latebtn" type="button" title="Machines late or due in the next 30 days">Late &amp; upcoming</button>
+  <button id="kpibtn" type="button" title="Numbers and alerts for the whole floor">KPIs &amp; alerts</button>
   <input id="search" class="search" type="search" placeholder="Find machine code…" autocomplete="off" aria-label="Find machine code"><span class="note" id="searchcnt"></span>
-  <span class="note">Not to scale. View only. Live from the Work Orders sheet (checked every 30 s); <span id="livenote">A / E / D % and dates copied 27 Nov 2026.</span><span class="editnote"> Drag a card, or tap a card then tap a column.</span></span>
+  <span class="note">Not to scale. Locations live from the "Floor Map" sheet tab (checked every 30 s); <span id="livenote">A / E / D % and dates copied 27 Nov 2026.</span><span class="editnote"> Drag a card, or tap a card then tap a column.</span></span>
 </div>
 
+<div class="totals" id="totals" aria-label="Floor totals"></div>
 <div id="phone" hidden></div>
 <div class="wrap">
   <div class="floor"><div class="plan" id="plan"></div>
@@ -244,16 +291,114 @@ h1{background:linear-gradient(90deg,#fff,#a5b4fc);-webkit-background-clip:text;c
     <div class="panel"><h2>Card details</h2><div id="detail" class="note">Tap a card to see its details.</div></div>
     <div class="panel"><h2>Not placed <span class="note" id="cnt"></span></h2><div class="tray" id="tray" data-loc=""></div></div>
     <div class="panel legend">
-      <span style="--c:var(--router)">Router</span><span style="--c:var(--fiber)">Fiber</span><span style="--c:var(--co2)">CO2</span><span style="--c:var(--marker)">Marker</span><span style="--c:var(--buffer)">Marker buffer</span>
-      <span class="note" style="flex-basis:100%">A / E / D = Assembly, Electricity, Delivery %.</span>
-      <button id="reset" type="button">Reset to sheet copy</button>
+      <span style="--c:var(--router)">Router</span><span style="--c:var(--fiber)">Fiber</span><span style="--c:var(--co2)">CO2</span><span style="--c:var(--marker)">Marker</span><span style="--c:var(--buffer)">Buffer (column 11, lanes A and B)</span><span style="--c:var(--plain)">Hot Press / other</span>
+      <span class="lg-op on">Operation started</span><span class="lg-op done">Operation done</span><span class="lg-warn">Breaks an owner rule</span>
+      <span class="note" style="flex-basis:100%">A / E / D = Assembly, Electricity, Delivery %. Operations: Pre = Pre-Assembly, Full = Full Assembly, Panel = Panel Wiring, Wiring = Machine Wiring, Test = Testing + Packaging.</span>
+      <button id="schembtn" type="button">Floor schematic</button>
+      <button id="reset" type="button">Reload from sheet</button>
     </div>
   </div>
 </div>
 
 <dialog class="mdlg" id="mdlg" aria-labelledby="mtitle"><header><div><b id="mtitle"></b> <span class="note" id="msub"></span></div><button type="button" id="mclose">Close</button></header><div class="mbody" id="mbody"></div></dialog>
-
 <script>
+// ---- Live data read straight from the sheet (Phase 1, 16 Dec 2026) ----
+// Same rules as the server's fmLive_ (scripts/TabGroups.gs), so the claude.ai editor no longer shows the 27 Nov copy.
+// Pure functions: they take sheet values (rows of text, as the Sheets connector gives them) and return plain objects.
+const FM_WO=[
+  {tab:"Router - Work Order",type:"R",code:3,stock:0,due:4,arr:5,a:7,e:18,d:25,offer:32},
+  {tab:"CO2 - Work Order",type:"C",stock:3,code:4,due:5,arr:6,a:8,e:15,d:22,offer:29},
+  {tab:"Marker - Work Order",type:"M",stock:3,code:4,due:5,arr:6,a:8,e:14,d:21,offer:27},
+  {tab:"Hot Press - Work Order",type:"H",code:3,stock:0,due:4,arr:0,state:6,a:0,e:7,d:0,offer:14}
+];
+const FM_WO_RANGE=t=>`'${t.tab}'!A1:AF2000`;
+function fmPct(v){
+  if(v===""||v==null)return null;
+  if(typeof v==="number")return Math.round(v<=1.5?v*100:v);
+  const n=parseFloat(String(v).replace("%",""));return isNaN(n)?null:Math.round(n);
+}
+function fmIso(v){ // "15/12/2026", "2026-12-15", "15/12/2026 10:00" -> "2026-12-15"; anything else -> ""
+  const s=String(v??"").trim();let m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
+  if(m)return `${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}`;
+  m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s);
+  return m?`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`:"";
+}
+function fmExitFrom(values){ // 'Delivery Dates'!A:K -> {CODE: exit text}; K with a digit = left the factory
+  const out={};
+  for(const r of values||[]){const c=String((r||[])[0]??"").trim().toUpperCase(),x=String((r||[])[10]??"").trim();
+    if(c&&/\d/.test(c)&&/\d/.test(x))out[c]=x}
+  return out;
+}
+function fmLiveFrom(tabs,exit,ship){ // tabs = {tabName: values from A1}; returns {CODE: rec} like the server
+  const out={},first=v=>String(v??"").split(/\n/)[0].trim();exit=exit||{};ship=ship||{};
+  for(const t of FM_WO){
+    const v=(tabs&&tabs[t.tab])||[];
+    for(let i=2;i<v.length;i+=2){
+      const r=v[i]||[],p=v[i+1]||[];
+      let code=first(r[t.code-1]),woOk=!!code&&code.charAt(0)!=="/"&&/\d/.test(code);
+      const st0=t.stock?first(r[t.stock-1]):"";
+      if(!woOk){if(!st0||st0.charAt(0)==="/"||!/\d/.test(st0))continue;code=st0}
+      const due=t.due?r[t.due-1]:"";
+      const rec={a:t.a?fmPct(p[t.a-1]):null,e:t.e?fmPct(p[t.e-1]):null,d:t.d?fmPct(p[t.d-1]):null,
+        arr:t.arr?fmIso(r[t.arr-1]):"",due:/DELIVERED/i.test(String(due))?"":fmIso(due),wo:woOk?code:"",type:t.type,stock:""};
+      const state=String(r[t.state-1]??"");
+      rec.wip=!/DELIVERED/i.test(String(due))&&(t.arr?!!rec.arr:(/deliv/i.test(state)&&!/not/i.test(state)));
+      const b=String(r[1]??"");
+      if(/(?:^|\n)\s*WIP\s*\d*\s*(?=\n|$)/i.test(b))rec.wip=true;
+      const gone=exit[code.toUpperCase()];if(gone){rec.out=gone;rec.wip=false}
+      const dc=/(?:^|\n)\s*(D\d{6,7})\s*(?=\n|$)/.exec(b);if(dc&&!rec.out){rec.out=dc[1];rec.wip=false}
+      const of=t.offer?String(r[t.offer-1]??"").trim():"";if(/^https:\/\/drive\.google\.com\//.test(of))rec.offer=of;
+      const sp=ship[code.toUpperCase()];if(sp)rec.ship=sp;
+      const keys=[code.toUpperCase()];
+      if(t.stock&&st0){keys.push(st0.toUpperCase());rec.stock=st0}
+      keys.forEach(k=>{if(!out[k])out[k]=rec});
+    }
+  }
+  return out;
+}
+// 'Floor Map Data' tab (rebuilt by the server every 4 hours): one row per card, JSON in the "Map data (JSON)" column.
+// Returns {snap:{at, items:[[keys, data]]}, techs:{CODE:[[name, days]]}, rows:[{code, machine, stock, due, client, data}]}.
+function fmDataFrom(values,at){
+  const h=(values&&values[0])||[],col=n=>h.indexOf(n);
+  const iJ=col("Map data (JSON)"),iC=col("Code on map"),iM=col("Machine code"),iS=col("Stock code"),iD=col("Due"),iN=col("Client"),iT=col("Type"),iA=col("Arrival");
+  const items=[],techs={},rows=[];
+  if(iJ<0)return{snap:null,techs,rows};
+  for(let i=1;i<values.length;i++){const r=values[i]||[];let d=null;
+    try{d=JSON.parse(r[iJ]||"null")}catch(e){}
+    const keys=[r[iC],r[iM],r[iS]].map(x=>String(x??"").trim()).filter(Boolean);
+    if(!keys.length)continue;
+    rows.push({code:keys[0],machine:String(r[iM]??"").trim(),stock:String(r[iS]??"").trim(),type:String(r[iT]??""),due:fmIso(r[iD]),arr:fmIso(r[iA]),client:String(r[iN]??""),data:d});
+    if(!d)continue;
+    items.push([keys,d]);
+    if(Array.isArray(d.techs)&&d.techs.length){const t=d.techs.map(x=>[x.name,x.days||0]);keys.forEach(k=>{if(!techs[k.toUpperCase()])techs[k.toUpperCase()]=t})}
+  }
+  return{snap:{at:at||"",items},techs,rows};
+}
+// Late & upcoming made in the page when the sheet has no "Late & upcoming (JSON)" column (review bug 3).
+// Late = due date passed and Testing + Packaging not done. Upcoming = due in the next `ahead` days.
+function fmLateFrom(rows,today,ahead){
+  ahead=ahead||30;const late=[],upcoming=[],day=s=>new Date(s+"T00:00");
+  for(const x of rows||[]){if(!x.due)continue;
+    const st=(x.data&&x.data.stages)||[],doneN=st.filter(s=>s.done).length,last=st[st.length-1];
+    if(last&&last.done)continue;
+    const now=(st.find(s=>!s.done&&(s.start||s.finish))||st.find(s=>!s.done)||{}).stage||"Not started";
+    const d=Math.round((day(x.due)-today)/864e5);
+    const it={code:x.machine||x.code,stock:x.stock&&x.stock!==(x.machine||x.code)?x.stock:"",due:x.due,type:x.type,now,doneN,total:st.length||5,arrived:!!x.arr,forecast:"",verdict:""};
+    if(d<0)late.push(it);else if(d<=ahead)upcoming.push(it);
+  }
+  late.sort((a,b)=>a.due<b.due?-1:1);upcoming.sort((a,b)=>a.due<b.due?-1:1);
+  return{asOf:today.toLocaleDateString("en-GB",{day:"numeric",month:"short"})+" (made in the map)",ahead,late,upcoming};
+}
+// Productivity Tracker links (owner 16 Dec: "your reference for now"): CO2 stock I -> machine J, Marker stock R -> machine S.
+function fmTrackerFrom(values){
+  const out={};
+  for(const r of values||[]){const row=r||[];
+    for(const [s,m] of [[8,9],[17,18]]){const st=String(row[s]??"").trim(),mc=String(row[m]??"").trim();
+      if(st&&mc&&/\d/.test(st)&&/\d/.test(mc)&&!out[st.toUpperCase()])out[st.toUpperCase()]=mc}}
+  return out;
+}
+if(typeof module!=="undefined")module.exports={fmPct,fmIso,fmExitFrom,fmLiveFrom,fmDataFrom,fmLateFrom,fmTrackerFrom,FM_WO};
+
 // Snapshot 27 Nov 2026. Location and A/E/D % from 'Machine-Location'; work order code, due and arrival dates from the Work Order tabs.
 // Removed: markers 140, 142-148, 150, 153, 155, 157-160 (Due Date cell in Marker - Work Order reads DELIVERED).
 // [location, code, A, E, D, work order code, due, arrival]
@@ -291,7 +436,7 @@ function zone(l,c){
   if(l!=="C")return c===11?["Buffer","--buffer"]:["Router","--router"];
   if(c>=4&&c<=6)return["Fiber","--fiber"]; if(c>=7&&c<=10)return["CO2","--co2"]; if(c>=11)return["Marker","--marker"]; return["",'--plain'];
 }
-const typeOf=c=>{const code=String(c||"").toUpperCase();return /RM/.test(code)?"R":/^L\d/.test(code)?"C":/^\d+$/.test(code)?"M":/HPM/.test(code)?"H":/FL/.test(code)?"F":"O"}; // Fiber code pattern UNVERIFIED
+const typeOf=c=>{const code=String(c||"").toUpperCase();return /RM/.test(code)?"R":/^L\d/.test(code)?"C":/^\d+$/.test(code)?"M":/HPM/.test(code)?"H":/FIBER|FL/.test(code)||(/\dFM/.test(code)&&!/MFM/.test(code))?"F":"O"}; // Fiber: owner 16 Dec placeholders "Fiber laser stock code 1/2"; "...FM..." e.g. 25096FMI is UNVERIFIED
 // Owner rules 27 Nov: A+E+D all 100% -> Storage; Assembly 100% only -> B11 buffer
 const ruleLoc=(loc,a,e,d)=>a===100&&e===100&&d===100?"S":a===100?"B11":loc;
 const fresh=()=>withStock(SNAP.map(([loc,code,a,e,d,wo,due,arr])=>({code,wo,due,arr,loc:ruleLoc(loc,a,e,d),type:typeOf(code),a,e,d,size:/^L1610/.test(code)?"1610":/^L1390/.test(code)?"1390":""})));
@@ -319,6 +464,26 @@ const fmt=s=>dOf(s).toLocaleDateString("en-GB",{day:"numeric",month:"short"});
 const techOpen=new Set(); // cards whose technician list is open (owner 1 Dec: names behind a button)
 const inFactory=k=>k.arr?Math.max(0,Math.round((today-dOf(k.arr))/864e5)):null;
 const stage=k=>k.a==null?"No data":k.d>0?"Delivery":k.e>0?"Electricity":k.a>0?"Assembly":"Not started";
+// ---- Phase 2 (16 Dec 2026): the 5 operations on every card. Owner 16 Dec: they happen in the machine's own place on the map.
+// From the saved copy of the Floor Map Data tab (start / finish / done of each stage, rebuilt every 4 hours).
+const OPS=["Pre-Assembly","Full Assembly","Panel Wiring","Machine Wiring","Testing + Packaging"],OPS_SHORT=["Pre","Full","Panel","Wiring","Test"];
+function opsOf(k){const s=(typeof snapGet==="function")&&(snapGet(dbKey(k))||snapGet(k.code)||(k.stock&&snapGet(k.stock)));
+  const st=s&&Array.isArray(s.stages)?s.stages:null;if(!st)return null;
+  return OPS.map(n=>{const x=st.find(y=>y.stage===n)||{};const plan=x.plan&&Object.keys(x.plan).length;
+    return{n,state:x.done?"done":(x.start||x.finish||plan)?"on":"",start:x.start||"",finish:x.finish||""}})}
+function opNow(k){const o=opsOf(k);if(!o)return"";if(o.every(x=>x.state==="done"))return"All operations done";
+  const on=o.filter(x=>x.state==="on");return on.length?on[on.length-1].n:"Not started"}
+function opsHtml(k){const o=opsOf(k);if(!o)return"";
+  return `<div class="ops">${o.map((x,i)=>`<span class="op ${x.state}" title="${esc(x.n)}${x.state==="done"?" · done":x.state==="on"?" · started":" · not started"}${x.start?" · start "+esc(fmt(x.start)):""}${x.finish?" · finish "+esc(fmt(x.finish)):""}">${OPS_SHORT[i]}</span>`).join("")}</div>`}
+// Phase 2 (review bug 10): owner rules checked on the whole map, also for codes typed straight into the sheet tab
+function ruleBreaks(){const out=[],by={};cards.forEach(k=>{if(k.loc&&k.loc!=="DL")(by[k.loc]=by[k.loc]||[]).push(k)});
+  for(const [loc,ks] of Object.entries(by)){
+    if(ks.length>cap(loc))out.push({loc,codes:ks.map(k=>k.code),msg:`${loc} holds ${ks.length} machines, the limit is ${cap(loc)}`});
+    if(loc==="C10")ks.filter(k=>k.type!=="C").forEach(k=>out.push({loc,codes:[k.code],msg:`${k.code} is in C10, which takes CO2 machines only`}));
+    if(/^C[4-6]$/.test(loc))ks.filter(k=>k.type!=="F").forEach(k=>out.push({loc,codes:[k.code],msg:`${k.code} is in ${loc}, which takes Fiber machines only`}));
+    if(loc==="S")ks.filter(k=>k.a!=null&&!(k.a===100&&k.e===100&&k.d===100)).forEach(k=>out.push({loc,codes:[k.code],msg:`${k.code} is in Storage but A / E / D is ${k.a??"–"} / ${k.e??"–"} / ${k.d??"–"}%`}));
+  }
+  return out}
 let selected=null;
 const plan=document.getElementById("plan"),tray=document.getElementById("tray");
 
@@ -341,10 +506,12 @@ function buildPlan(){
 const wday=s=>dOf(s).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
 const shipPast=k=>!!(k.ship&&dOf(k.ship.date)<today);
 const shipTxt=k=>k.ship&&k.ship.date?`${shipPast(k)?"Delivery was":"Delivery"} ${wday(k.ship.date)} · ${esc(k.ship.a||"")}`:"";
-function shipFrom(values){ // rows of 'A Code Plan'!A:D (A Week start, C A code, D machine code); newest week only
+function shipFrom(values){ // rows of 'A Code Plan'!A:D (A Week start, C A code, D machine code)
   const day=v=>{const s=String(v??"").trim();let m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);if(m)return new Date(+m[1],m[2]-1,+m[3]);m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s);return m?new Date(+m[3],m[2]-1,+m[1]):null};
   const rows=(values||[]).slice(1).map(r=>({w:day(r[0]),a:String(r[2]||"").trim().toUpperCase(),c:String(r[3]||"").trim().toUpperCase()})).filter(r=>r.w&&/^A[1-6]$/.test(r.a)&&r.c);
-  const wk=Math.max(0,...rows.map(r=>r.w.getTime())),out={};
+  // review bug 12: the week that holds today counts; only when none does, the newest week
+  const now=new Date(new Date().toDateString()).getTime(),cur=rows.map(r=>r.w.getTime()).filter(t=>t<=now&&now<t+7*864e5);
+  const wk=cur.length?Math.max(...cur):Math.max(0,...rows.map(r=>r.w.getTime())),out={};
   rows.forEach(r=>{if(r.w.getTime()!==wk)return;const d=new Date(r.w.getFullYear(),r.w.getMonth(),r.w.getDate()+(+r.a.slice(1))-1);
     out[r.c]={a:r.a,date:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}});
   return out;
@@ -368,8 +535,9 @@ function cardEl(k){
   e.dataset.code=k.code;e.style.setProperty("--cc",`var(${tc})`);
   const bar=(l,v)=>`<div><span>${l} </span>${v==null?"–":v+"%"}<i><s style="width:${v||0}%"></s></i></div>`;
   e.innerHTML=`${PHOTO[k.type]?`<img class="pic" src="${PHOTO[k.type]}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:""}<div class="row"><span class="code">${titleHtml(k)}</span><span class="type">${tn}${k.size?" "+esc(k.size):""}</span><button type="button" class="info" data-info="${esc(k.code)}" title="Machine details" aria-label="Machine details">i</button></div>
-   <div class="stage"><b>${stage(k)}</b></div><div class="stage">${[k.arr?"Arr "+fmt(k.arr):"",k.due?"Due "+fmt(k.due)+(lateDays(k)?` <span class="late">${lateDays(k)}d late</span>`:""):"",inFactory(k)!=null?inFactory(k)+" d in factory":""].filter(x=>x).join(" · ")}</div>${k.techs&&k.techs.length?`<div class="techrow"><button type="button" class="techbtn" data-tech="${esc(k.code)}">Tech (${k.techs.length})</button></div>${techOpen.has(k.code)?`<div class="stage tech">${k.techs.map(t=>`<div><b>${esc(t[1])}d</b> ${esc(t[0])}</div>`).join("")}</div>`:""}`:""}${k.loc==="S"?`<div class="stored">Stored ${k.stored?fmt(k.stored):"date unknown"}</div>`:""}${shipTxt(k)?`<div class="ship${shipPast(k)?" past":""}">${shipTxt(k)}</div>`:""}
-   <div class="bars">${bar("A",k.a)}${bar("E",k.e)}${bar("D",k.d)}</div>`;
+   <div class="stage"><b>${stage(k)}</b>${opNow(k)?` · <span class="opnow">${esc(opNow(k))}</span>`:""}</div>${!k.loc&&k.was?`<div class="stage wasnote">Was in ${esc(locName(k.was.loc))} until ${esc(fmt(k.was.day))}</div>`:""}<div class="stage">${[k.arr?"Arr "+fmt(k.arr):"",k.due?"Due "+fmt(k.due)+(lateDays(k)?` <span class="late">${lateDays(k)}d late</span>`:""):"",inFactory(k)!=null?inFactory(k)+" d in factory":""].filter(x=>x).join(" · ")}</div>${k.techs&&k.techs.length?`<div class="techrow"><button type="button" class="techbtn" data-tech="${esc(k.code)}">Tech (${k.techs.length})</button></div>${techOpen.has(k.code)?`<div class="stage tech">${k.techs.map(t=>`<div><b>${esc(t[1])}d</b> ${esc(t[0])}</div>`).join("")}</div>`:""}`:""}${k.loc==="S"?`<div class="stored">Stored ${k.stored?fmt(k.stored):"date unknown"}</div>`:""}${shipTxt(k)?`<div class="ship${shipPast(k)?" past":""}">${shipTxt(k)}</div>`:""}
+   <div class="bars">${bar("A",k.a)}${bar("E",k.e)}${bar("D",k.d)}</div>${opsHtml(k)}`;
+  if(BREAKS.some(b=>b.codes.includes(k.code)))e.classList.add("warn");
   return e;
 }
 
@@ -379,6 +547,7 @@ function render(){
   today=new Date(new Date().toDateString());
   document.querySelectorAll(".cell .cards").forEach(c=>c.innerHTML="");
   tray.innerHTML="";let free=0,dl=0;
+  BREAKS=ruleBreaks();
   cards.forEach(k=>{
     if(k.loc==="DL"){dl++;if(!showDL)return}
     const box=k.loc&&document.querySelector(`.cell[data-loc="${k.loc}"] .cards`);
@@ -398,10 +567,104 @@ function render(){
   document.getElementById("dlcnt").textContent=dl?`(${dl})`:"";document.getElementById("dlempty").hidden=showDL&&dl>0;
   const dsb=document.getElementById("dlshow");dsb.hidden=!dl;dsb.textContent=showDL?"Hide":"Show";
   document.getElementById("cnt").textContent=`(${free})`;
+  document.querySelectorAll(".cell").forEach(c=>c.classList.toggle("warn",BREAKS.some(b=>b.loc===c.dataset.loc)));
+  renderTotals();
   applySearch();
   showDetail();
 }
 
+let BREAKS=[];
+// Phase 2: floor totals (one line above the map): machines on the floor, in each area, in each operation, late, rule breaks
+function renderTotals(){const el=document.getElementById("totals");if(!el)return;
+  const cs=cards.filter(k=>k.loc!=="DL"),lane=cs.filter(k=>/^[ABC]\d/.test(k.loc||"")).length,np=cs.filter(k=>!k.loc).length,late=cs.filter(k=>lateDays(k)>0).length;
+  const ops={};cs.forEach(k=>{const o=opNow(k);if(o)ops[o]=(ops[o]||0)+1});
+  const chip=(t,n,cls,id)=>`<span class="tot${cls?" "+cls:""}"${id?` id="${id}" role="button" tabindex="0"`:""}><b>${n}</b> ${t}</span>`;
+  el.innerHTML=chip("on the floor",cs.length)+chip("in the lanes",lane)+chip("not placed",np)+(late?chip("late",late,"bad"):"")
+    +OPS.map(o=>ops[o]?chip(o,ops[o],"op"):"").join("")+(ops["All operations done"]?chip("all operations done",ops["All operations done"],"op"):"")
+    +(BREAKS.length?chip(BREAKS.length===1?"rule break":"rule breaks",BREAKS.length,"bad","breakbtn"):"");
+  const b=document.getElementById("breakbtn");if(b)b.onclick=b.onkeydown=e=>{if(e.type==="keydown"&&e.key!=="Enter")return;openBreaks()}}
+function openBreaks(){mOpenFor="#breaks";document.getElementById("mtitle").textContent="Rule breaks";document.getElementById("msub").textContent="Owner rules of 27 Nov";
+  document.getElementById("mbody").innerHTML=BREAKS.map(b=>`<p>${esc(b.msg)}</p>`).join("")+'<p class="note">Limits: one machine per A block (A4–A10), nine markers in C11, C10 CO2 only, C4–C6 Fiber only, Storage when A, E and D are all 100%.</p>';
+  if(!mdlg.open)mdlg.showModal()}
+// ---- Phase 3 (16 Dec 2026): floor schematic. Owner 16 Dec: open area 30 m wide, 7 m between columns, Factory 2 only,
+// column 11 of lanes A and B is a buffer. Not given yet (drawn as placeholders, never guessed): floor length, lane widths,
+// where each area sits. Hot Press and Vacuum Press are built in Factory 1 and drawn only for the wiring plan.
+const FLOOR={width:30,colGap:7,length:null};
+function schematicSvg(){
+  const cs=cards.filter(k=>k.loc!=="DL"),at=l=>cs.filter(k=>k.loc===l);
+  const S=14,padL=46,padT=40,cols=COLS.slice().sort((a,b)=>a-b),run=(cols[cols.length-1]-cols[0])*FLOOR.colGap; // metres from column 3 to 11
+  const W=padL+(run+FLOOR.colGap)*S+40,laneH=FLOOR.width*S/3,H=padT+FLOOR.width*S+190;
+  const x=c=>padL+(c-cols[0]+0.5)*FLOOR.colGap*S,y=l=>padT+({C:0,B:1,A:2})[l]*laneH;
+  let g=`<svg class="schem" viewBox="0 0 ${W} ${H}" role="img" aria-label="Factory 2 floor schematic"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>`;
+  g+=`<rect x="${padL}" y="${padT}" width="${(run+FLOOR.colGap)*S}" height="${FLOOR.width*S}" class="sfloor"/>`;
+  g+=`<text x="${padL}" y="${padT-24}" class="sl">Factory 2 · width 30 m · 7 m between columns · length not given yet</text>`;
+  cols.forEach(c=>{g+=`<line x1="${x(c)}" y1="${padT}" x2="${x(c)}" y2="${padT+FLOOR.width*S}" class="scol"/><text x="${x(c)}" y="${padT-6}" class="sn">${c}</text>`});
+  cols.slice(1).forEach(c=>g+=`<text x="${x(c)-FLOOR.colGap*S/2}" y="${padT+FLOOR.width*S+14}" class="sn">7 m</text>`);
+  ["C","B","A"].forEach(l=>{g+=`<text x="${padL-30}" y="${y(l)+laneH/2+4}" class="sh">${l}</text>`;
+    cols.forEach(c=>{const loc=l+c;if(!validLoc(loc))return;const ks=at(loc),zc=zone(l,c)[1],w=FLOOR.colGap*S-6;
+      const late=ks.some(k=>lateDays(k)>0),warn=BREAKS.some(b=>b.loc===loc);
+      g+=`<g class="sb${warn?" warn":""}" data-sloc="${loc}"><rect x="${x(c)-w/2}" y="${y(l)+4}" width="${w}" height="${laneH-8}" rx="6" style="--zc:var(${zc})"/>`+
+        `<text x="${x(c)}" y="${y(l)+20}" class="sn">${loc}</text><text x="${x(c)}" y="${y(l)+laneH/2+8}" class="sc${late?" late":""}">${ks.length||""}</text>`+
+        `<title>${loc}: ${ks.length?esc(ks.map(k=>k.code).join(", ")):"empty"}</title></g>`})});
+  g+=`<text x="${padL}" y="${padT+FLOOR.width*S+30}" class="sl">Lane widths not given yet: drawn as three equal lanes.</text>`;
+  // areas: positions not given yet, so they sit in a strip below the floor, in the order machines move through them
+  const AR=[["P","Pre-Assembly"],["lanes","Lanes A, B, C (assembly and wiring in place)"],["R","Retouch"],["S","Storage"],["DL","Delivered"]],aw=(W-padL-40)/AR.length,ay=padT+FLOOR.width*S+48;
+  AR.forEach(([l,n],i)=>{const n2=l==="lanes"?cs.filter(k=>/^[ABC]\d/.test(k.loc||"")).length:l==="DL"?cards.filter(k=>k.loc==="DL").length:at(l).length,ax=padL+i*aw;
+    g+=`<g class="sa"><rect x="${ax}" y="${ay}" width="${aw-26}" height="46" rx="6"/><text x="${ax+(aw-26)/2}" y="${ay+19}" class="sn">${esc(n)}</text><text x="${ax+(aw-26)/2}" y="${ay+37}" class="sc">${n2}</text></g>`;
+    if(i<AR.length-1)g+=`<line x1="${ax+aw-24}" y1="${ay+23}" x2="${ax+aw-2}" y2="${ay+23}" class="sarr" marker-end="url(#ar)"/>`});
+  g+=`<text x="${padL}" y="${ay+66}" class="sl">Flow from the owner's rules: Assembly 100% moves to the buffer (column 11), A + E + D 100% moves to Storage. Area positions not given yet.</text>`;
+  // owner 16 Dec: Hot Press and Vacuum Press (built in Factory 1) for the electricity and machine wiring plan
+  const fy=ay+84;g+=`<g class="sa f1"><rect x="${padL}" y="${fy}" width="${W-padL-40}" height="52" rx="6"/><text x="${padL+10}" y="${fy+18}" class="sl">Factory 1 (wiring plan only, not on this floor)</text>`+
+    `<text x="${padL+10}" y="${fy+38}" class="sn" text-anchor="start">Hot Press: ${cards.filter(k=>k.type==="H"&&k.loc!=="DL").length} on the map · Vacuum Press (name to confirm): no work order tab read yet</text></g>`;
+  return g+"</svg>";
+}
+function openSchematic(){mOpenFor="#schem";document.getElementById("mtitle").textContent="Floor schematic";document.getElementById("msub").textContent="Numbers = machines in each block · tap a block to list them";
+  const mb=document.getElementById("mbody");mb.innerHTML=schematicSvg()+'<div id="slist"></div>';
+  mb.querySelectorAll("[data-sloc]").forEach(e=>e.onclick=()=>{const l=e.dataset.sloc,ks=cards.filter(k=>k.loc===l);
+    document.getElementById("slist").innerHTML=`<h3>${esc(l)}</h3>`+(ks.map(k=>`<button type="button" class="lrow" data-lcode="${esc(k.code)}"><b>${esc(k.code)}</b><small>${esc(TYPES[k.type][0])} · ${esc(stage(k))}${opNow(k)?" · "+esc(opNow(k)):""}</small></button>`).join("")||'<p class="note">Empty.</p>');
+    document.querySelectorAll("#slist [data-lcode]").forEach(b=>b.onclick=()=>openDetails(b.dataset.lcode))});
+  if(!mdlg.open)mdlg.showModal()}
+// ---- Phase 4 (16 Dec 2026): KPIs and alerts. Every number is counted from the sheet data on the page; nothing is estimated.
+const median=a=>{if(!a.length)return null;const b=a.slice().sort((x,y)=>x-y),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2};
+function kpiNumbers(){
+  const cs=cards.filter(k=>k.loc!=="DL"),dIn=k=>inFactory(k);
+  const ag=[["0–30 days",0,30],["31–60 days",31,60],["61–90 days",61,90],["Over 90 days",91,1e9]].map(([n,a,b])=>[n,cs.filter(k=>dIn(k)!=null&&dIn(k)>=a&&dIn(k)<=b).length]);
+  const noArr=cs.filter(k=>dIn(k)==null).length;
+  const late=cs.filter(k=>lateDays(k)>0).sort((a,b)=>lateDays(b)-lateDays(a));
+  const soon=cs.filter(k=>k.due&&!lateDays(k)&&(dOf(k.due)-today)/864e5<=7&&k.d!==100).sort((a,b)=>dOf(a.due)-dOf(b.due));
+  const st=OPS.map(n=>{const ds=[];if(DSNAP)for(const d of new Set(DSNAP.m.values())){const x=(d.stages||[]).find(y=>y.stage===n);if(!x)continue;
+      let v=typeof x.days==="number"?x.days:(x.start&&x.finish?Math.round((dOf(x.finish)-dOf(x.start))/864e5):null);if(v!=null&&v>=0)ds.push(v)}
+    return[n,ds.length,median(ds),cs.filter(k=>opNow(k)===n).length]});
+  return{n:cs.length,ag,noArr,late,soon,st,np:cs.filter(k=>!k.loc).length,started:cs.filter(k=>!k.loc&&(k.a||0)>0)};
+}
+function kpiDaily(x){ // a copy of today's numbers kept on this device (60 days), to compare with the day before
+  const key="fmKpiDays1",day=isoDay(today);let h={};try{h=JSON.parse(localStorage.getItem(key)||"{}")}catch(e){}
+  h[day]={n:x.n,late:x.late.length,soon:x.soon.length,np:x.np,breaks:BREAKS.length};
+  const ds=Object.keys(h).sort();while(ds.length>60)delete h[ds.shift()];try{localStorage.setItem(key,JSON.stringify(h))}catch(e){}
+  const prev=ds.filter(d=>d<day).pop();return prev?[prev,h[prev]]:null}
+async function openKpis(){
+  mOpenFor="#kpi";document.getElementById("mtitle").textContent="KPIs & alerts";document.getElementById("msub").textContent="As of "+fmt(isoDay(today));
+  const x=kpiNumbers(),prev=kpiDaily(x),mb=document.getElementById("mbody");
+  const ch=(now,was)=>prev&&was!=null&&now!==was?` <span class="note">(${now>was?"+":""}${now-was} since ${esc(fmt(prev[0]))})</span>`:"";
+  const row=k=>`<button type="button" class="lrow" data-lcode="${esc(k.code)}"><b>${esc(k.code)}</b><span class="r">${k.due?"due "+esc(fmt(k.due)):""}${lateDays(k)?` · <span class="bad">${lateDays(k)} d late</span>`:""}</span><small>${esc(TYPES[k.type][0])} · ${esc(stage(k))}${opNow(k)?" · "+esc(opNow(k)):""} · ${k.loc?esc(locName(k.loc)):"Not placed"}</small></button>`;
+  const al=[];
+  if(x.late.length)al.push(`${x.late.length} machine${x.late.length>1?"s are":" is"} past the due date`);
+  if(x.soon.length)al.push(`${x.soon.length} due in the next 7 days and not at Delivery 100%`);
+  if(BREAKS.length)al.push(`${BREAKS.length} rule break${BREAKS.length>1?"s":""} on the floor`);
+  if(x.started.length)al.push(`${x.started.length} started machine${x.started.length>1?"s are":" is"} under Not placed`);
+  let h=`<h3>Alerts</h3>`+(al.length?`<ul class="alerts">${al.map(a=>`<li>${esc(a)}</li>`).join("")}</ul>`:'<p class="note">Nothing needs attention.</p>');
+  h+=`<h3>Floor</h3><div class="kpis"><div><b>${x.n}</b>machines${ch(x.n,prev&&prev[1].n)}</div><div><b class="${x.late.length?"bad":""}">${x.late.length}</b>late${ch(x.late.length,prev&&prev[1].late)}</div><div><b>${x.soon.length}</b>due in 7 days${ch(x.soon.length,prev&&prev[1].soon)}</div><div><b>${x.np}</b>not placed${ch(x.np,prev&&prev[1].np)}</div></div>`;
+  h+=`<h3>WIP ageing (days since arrival)</h3><table class="dur">${x.ag.map(([n,c])=>`<tr><td>${n}</td><td class="n">${c}</td></tr>`).join("")}<tr><td>No arrival date</td><td class="n">${x.noArr}</td></tr></table>`;
+  h+=`<h3>Time per operation</h3><table class="dur"><tr><th>Operation</th><th>Machines now</th><th>Finished records</th><th>Median days</th></tr>${x.st.map(([n,c,m,now])=>`<tr><td>${esc(n)}</td><td class="n">${now}</td><td class="n">${c}</td><td class="n">${m==null?"–":m}</td></tr>`).join("")}</table><p class="note">From the Floor Map Data copy (start and finish of each stage)${DSNAP&&DSNAP.at?" · "+esc(DSNAP.at):""}.</p>`;
+  h+=`<h3>OEE per department</h3><div id="oee"><p class="note">${typeof fetchOee==="function"?"Reading the OEE tab…":"Open the map in claude.ai to read the OEE tab."}</p></div>`;
+  h+=`<h3>Late (${x.late.length})</h3>${x.late.map(row).join("")||'<p class="note">None.</p>'}<h3>Due in the next 7 days (${x.soon.length})</h3>${x.soon.map(row).join("")||'<p class="note">None.</p>'}`;
+  h+=`<p class="note">Today's numbers are kept on this device for 60 days to show the change since the day before.</p>`;
+  mb.innerHTML=h;mb.querySelectorAll("[data-lcode]").forEach(b=>b.onclick=()=>openDetails(b.dataset.lcode));
+  if(!mdlg.open)mdlg.showModal();
+  if(typeof fetchOee==="function")try{const v=await fetchOee();if(mOpenFor!=="#kpi")return;const i=v.findIndex(r=>String((r||[])[0]||"").trim()==="Department");
+    const t=i>=0?v.slice(i):[];document.getElementById("oee").innerHTML=t.length?`<div class="tscroll"><table class="dur">${t.map((r,j)=>`<tr>${(t[0]||[]).map((_,c)=>j?`<td${c?' class="n"':""}>${esc((r||[])[c]??"")}</td>`:`<th>${esc(r[c])}</th>`).join("")}</tr>`).join("")}</table></div><p class="note">As typed in the OEE tab.</p>`:'<p class="note">No "Department" table found in the OEE tab.</p>'}
+    catch(e){if(mOpenFor==="#kpi")document.getElementById("oee").innerHTML=`<p class="note">Could not read the OEE tab (${esc((e&&(e.message||e.code))||"error")}).</p>`}
+}
 function showDetail(){
   const d=document.getElementById("detail"),k=cards.find(c=>c.code===selected);
   if(!k){d.textContent="Tap a card to see its details.";return}
@@ -409,14 +672,16 @@ function showDetail(){
   const specs=k.type==="R"?["Base model","Gantry shoulder type","Gantry length","Head version"].map(s=>`<dt>${s}</dt><dd>${nl}</dd>`).join("")
     :k.type==="C"?`<dt>Machine size</dt><dd>${k.size?esc(k.size):nl}</dd>`:"";
   d.innerHTML=`<dl><dt>Code</dt><dd>${esc(k.code)}</dd><dt>Type</dt><dd>${TYPES[k.type][0]}</dd>${specs}
-  <dt>Stage</dt><dd>${stage(k)}</dd><dt>Assembly</dt><dd>${k.a??"–"}%</dd><dt>Electricity</dt><dd>${k.e??"–"}%</dd><dt>Delivery</dt><dd>${k.d??"–"}%</dd>
-  ${k.stock?`<dt>Stock code</dt><dd>${esc(k.stock)}</dd><dt>Head / Shoulders</dt><dd>${k.head?"Yes":"No"} / ${k.shoulders?"Yes":"No"}</dd>`:""}${k.wo?`<dt>Work order code</dt><dd>${esc(k.wo)}</dd>`:""}<dt>Arrival</dt><dd>${k.arr?fmt(k.arr):"Not arrived"}</dd><dt>Due</dt><dd>${k.due?fmt(k.due):nl}</dd><dt>Delayed</dt><dd>${lateDays(k)?lateDays(k)+" days":"On time"}</dd>${k.stored?`<dt>Stored</dt><dd>${fmt(k.stored)}</dd>`:""}<dt>Days in factory</dt><dd>${inFactory(k)??"–"}</dd><dt>Technicians</dt><dd>${k.techs&&k.techs.length?k.techs.map(t=>esc(t[0])+": "+t[1]+" d").join("<br>"):nl}</dd>
+  <dt>Stage</dt><dd>${stage(k)}</dd>${opsOf(k)?`<dt>Operations</dt><dd>${opsOf(k).map(x=>`${esc(x.n)}: ${x.state==="done"?"done":x.state==="on"?"started":"not started"}${x.start?" ("+esc(fmt(x.start))+")":""}`).join("<br>")}</dd>`:""}<dt>Assembly</dt><dd>${k.a??"–"}%</dd><dt>Electricity</dt><dd>${k.e??"–"}%</dd><dt>Delivery</dt><dd>${k.d??"–"}%</dd>
+  ${k.stock?`<dt>Stock code</dt><dd>${esc(k.stock)}</dd><dt>Head / Shoulders</dt><dd>${k.head?"Yes":"No"} / ${k.shoulders?"Yes":"No"}</dd>`:""}${k.wo?`<dt>Work order code</dt><dd>${esc(k.wo)}</dd>`:""}${typeof trackerNote==="function"?trackerNote(k):""}<dt>Arrival</dt><dd>${k.arr?fmt(k.arr):"Not arrived"}</dd><dt>Due</dt><dd>${k.due?fmt(k.due):nl}</dd><dt>Delayed</dt><dd>${lateDays(k)?lateDays(k)+" days":"On time"}</dd>${k.stored?`<dt>Stored</dt><dd>${fmt(k.stored)}</dd>`:""}<dt>Days in factory</dt><dd>${inFactory(k)??"–"}</dd><dt>Technicians</dt><dd>${k.techs&&k.techs.length?k.techs.map(t=>esc(t[0])+": "+t[1]+" d").join("<br>"):nl}</dd>
   ${k.ship?`<dt>Delivery</dt><dd>${shipTxt(k)}</dd>`:""}${offerUrl(k)?`<dt>Technical offer</dt><dd><a href="${esc(offerUrl(k))}" target="_blank" rel="noopener">Open offer ↗</a></dd>`:""}<dt>Location</dt><dd>${k.loc==="S"?"Storage":k.loc==="R"?"Retouch":k.loc==="P"?"Pre-Assembly work center":k.loc==="HP"?"Hot Press area":k.loc==="DL"?"Delivered (hidden from the map)":k.loc||"Not placed"}</dd></dl>
   <p><button type="button" id="mdetails">Machine details</button>${k.loc?' <button type="button" id="unplace">Move to Not placed</button>':""}</p><p class="note editnote">Tap a column cell to move it there.</p>`;
   const u=document.getElementById("unplace");if(u)u.onclick=()=>place(k.code,"");
   document.getElementById("mdetails").onclick=()=>openDetails(k.code);
 }
 
+// Phase 2 (review bug 18): a card that goes to Not placed keeps a note of where it was and when
+function markWas(k,loc){if(k.loc&&!loc)k.was={loc:k.loc,day:isoDay(today)};else if(loc)delete k.was}
 function place(code,loc){
   if(VIEW)return; // view-only page (public link): no moves
   const k=cards.find(c=>c.code===code);if(!k)return;
@@ -426,7 +691,7 @@ function place(code,loc){
   if(/^C[4-6]$/.test(loc)&&k.type!=="F")return no(loc+" takes Fiber machines only"); // owner 27 Nov: Fiber blocks C4-C6 take Fiber only
   if(loc==="S"&&k.loc!=="S")k.stored=isoDay(today);
   if(loc!=="S")delete k.stored;
-  k.loc=loc;selected=code;save();render();queueMove(k);
+  markWas(k,loc);k.loc=loc;selected=code;save();render();queueMove(k);
 }
 
 document.addEventListener("click",e=>{
@@ -502,7 +767,7 @@ function reapplyPending(){for(const p of pending){const k=cards.find(c=>c.code==
 saveBtn.onclick=()=>{if(pending.length)saveAll();};
 window.addEventListener("beforeunload",e=>{if(pending.length){e.preventDefault();e.returnValue="";}});
 document.getElementById("refbtn").onclick=()=>refreshNow();
-document.getElementById("reset").onclick=()=>{pending=[];updSave();cards=fresh();selected=null;save();render();syncNow();};
+document.getElementById("reset").onclick=()=>{pending=[];updSave();selected=null;save();render();refreshNow();}; // review bug 17: drop unsaved moves and read the sheet again (no 27 Nov copy)
 
 
 // Review 14 Dec 2026: a code in the sheet matches a card by its own code first, else by its work order or stock code,
@@ -512,7 +777,7 @@ function placeFound(found){
   for(const k of cards){let f=found.get(String(k.code).toUpperCase());
     if(!f)for(const x of [k.wo,k.stock])if(x&&found.has(String(x).toUpperCase())&&!used.has(String(x).toUpperCase())){f=found.get(String(x).toUpperCase());break}
     if(f)used.add(String(f[0]).toUpperCase());
-    const loc=f?f[1]:"";if(loc==="S"&&k.loc!=="S")k.stored=isoDay(today);if(loc!=="S")delete k.stored;k.loc=loc;}
+    const loc=f?f[1]:"";if(loc==="S"&&k.loc!=="S")k.stored=isoDay(today);if(loc!=="S")delete k.stored;markWas(k,loc);k.loc=loc;}
   const known=new Set();cards.forEach(k=>[k.code,k.wo,k.stock].forEach(x=>{if(x)known.add(String(x).toUpperCase())}));
   for(const [up,[code,loc]] of found)if(!OUT.has(up)&&!known.has(up)){cards.push({code,loc,type:typeOf(code),a:null,e:null,d:null,wo:"",due:"",arr:"",size:"",stock:""});known.add(up)}
   SHEET_CODES=new Set(found.keys());
@@ -585,7 +850,7 @@ function lateRow(x,late){const d=lDays(x.due),k=lateCard(x);
   const when=late?`<span class="bad">${-d} d late</span>`:`in ${d} d`;
   const fc=x.arrived?(x.forecast?"forecast "+fmt(x.forecast):""):"not arrived";
   return `<button type="button" class="lrow" data-lcode="${esc(k?k.code:"")}"><b>${esc(x.code)}${x.stock?` <span class="note">${esc(x.stock)}</span>`:""}</b><span class="r">due ${esc(fmt(x.due))} · ${when}</span>
-    <small>${esc(x.type)} · ${esc(x.now)} (${x.doneN}/6) · ${esc(fc)}${x.verdict?" · "+esc(x.verdict):""}${k&&k.loc?" · on map "+esc(k.loc):""}</small></button>`}
+    <small>${esc(x.type)} · ${esc(x.now)} (${x.doneN}/${x.total||6}) · ${esc(fc)}${x.verdict?" · "+esc(x.verdict):""}${k&&k.loc?" · on map "+esc(k.loc):""}</small></button>`}
 async function openLate(){
   mOpenFor="#late";document.getElementById("mtitle").textContent="Late & upcoming";
   const mb=document.getElementById("mbody");
@@ -602,6 +867,12 @@ async function openLate(){
   if(!mdlg.open)mdlg.showModal();
 }
 document.getElementById("latebtn").onclick=()=>openLate();
+{const sb=document.getElementById("schembtn");if(sb)sb.onclick=()=>openSchematic();const kb=document.getElementById("kpibtn");if(kb)kb.onclick=()=>openKpis();}
+// Phase 3 (review bug 20): Enter works like a tap on a card, a block or an area (keyboard use)
+document.addEventListener("keydown",e=>{if(e.key!=="Enter"||e.target.closest("input,button,textarea,select,a,#mdlg"))return;
+  const c=e.target.closest(".card");if(c){e.preventDefault();selected=selected===c.dataset.code?null:c.dataset.code;render();
+    const g=document.querySelector(`.card[data-code="${CSS.escape(c.dataset.code)}"]`);if(g)g.focus();return}
+  const t=e.target.closest(".cell,.tray");if(t&&selected){e.preventDefault();place(selected,t.dataset.loc)}});
 const mdlg=document.getElementById("mdlg");let mOpenFor="";
 document.getElementById("mclose").onclick=()=>mdlg.close();
 mdlg.addEventListener("click",e=>{if(e.target===mdlg)mdlg.close()});
@@ -612,6 +883,7 @@ async function openDetails(code){
   document.getElementById("msub").textContent=k.wo&&k.wo!==k.code?"Work order "+k.wo:"";
   mb.innerHTML=(offerUrl(k)?`<p class="offer"><a href="${esc(offerUrl(k))}" target="_blank" rel="noopener">Technical offer ↗</a></p>`:"")+'<div id="mhist"><p class="note">Reading durations and technicians…</p></div><div id="mdb"><p class="note">Reading the Data Base tab…</p></div><div id="msnap"></div>';
   if(snapGet(key)&&DSNAP.at)document.getElementById("msnap").innerHTML=`<p class="note">Saved copy · ${esc(DSNAP.at.replace(/ · \d+ s$/,""))} (new copy every 4 hours)</p>`;
+  if(typeof moveHistory==="function"){const mv=moveHistory(k);if(mv)document.getElementById("msnap").insertAdjacentHTML("beforebegin",mv)}
   if(!mdlg.open)mdlg.showModal();
   const er=e=>esc((e&&(e.message||e.code))||"error");
   if(typeof fetchHistory==="function")fetchHistory(k.type,key).then(h=>{if(mOpenFor===code)renderHistory(h)},e=>{if(mOpenFor===code)document.getElementById("mhist").innerHTML=`<p class="note">Could not read durations (${er(e)}).</p>`});
@@ -642,7 +914,6 @@ function renderHistory(h){
   <p><button type="button" id="techbtn"${nt?"":" disabled"}>Technicians (${nt})</button></p><ul class="techs" id="techlist" hidden>${h.techs.map(t=>`<li><b>${esc(t.name)}</b><span>${esc(t.stages.join(", "))}</span><b>${t.days?t.days+" day"+(t.days>1?"s":""):"named, no plan days"}</b></li>`).join("")}</ul>`;
   const b=document.getElementById("techbtn");if(b)b.onclick=()=>{const l=document.getElementById("techlist");l.hidden=!l.hidden};
 }
-
 // ---- Public view-only page on GitHub Pages (owner 2 Dec 2026): reads the sheet script's read-only JSON feed (fmFeed_ in TabGroups.gs) ----
 const AREA_COL={1:"P",2:"S",3:"R",4:"",5:"HP",6:"DL"}, LANE_COL={1:"C",2:"B",3:"A"};
 const syncEl=document.getElementById("sync");
@@ -688,7 +959,7 @@ async function refresh(){
   catch(e){liveFailed=true;setSync(copyAt&&!liveGot?"Sheet slow, showing saved copy of "+copyAt:"Sheet unreachable, showing last copy",1)}
   finally{inFlight=false;lbar.end(ok)}
 }
-const COPY_BASES=["","https://raw.githubusercontent.com/AslamArram/simplex-floor-map/claude/project-thread-2m82ai/"];
+const COPY_BASES=["","https://raw.githubusercontent.com/AslamArram/simplex-floor-map/claude/project-thread-2m82ai/","https://raw.githubusercontent.com/AslamArram/simplex-floor-map/main/"]; // review bug 14: one more place to find the saved copy
 async function fileJson(name){for(const b of COPY_BASES){try{const r=await fetch(b+name,{cache:"no-cache"});if(r.ok)return await r.json()}catch(e){}}return null}
 async function loadFileFeed(){
   const f=await fileJson("feed.json");if(!f||!f.data||liveGot)return;
@@ -713,7 +984,7 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="c953b1ee24";
+const FM_BUILD="e0727cf770";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
