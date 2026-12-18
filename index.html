@@ -300,6 +300,13 @@ h1{background:linear-gradient(90deg,#fff,#a5b4fc);-webkit-background-clip:text;c
 .fcp.paint{background:#1f9d55;color:#fff}.fcp.paint i{color:#e6f6ec}
 .fcp.rfp{background:#d39e00;color:#111}.fcp.rfp i{color:#333}
 @media (max-width:700px){.specs{font-size:.74rem}.fcp{font-size:.85rem}}
+/* Owner 18 Dec 2026: type filter (All, Router, CO2, Marker) */
+.ftype{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ftype button{border-radius:999px;padding:6px 12px}
+.ftype button b{font-weight:700;opacity:.75;margin-left:2px}
+.ftype button.on{background:var(--accent);border-color:var(--accent);color:#1a1204}
+.ftype button.on b{opacity:1}
+@media (max-width:700px){.ftype{width:100%}.ftype button{flex:1 1 0;padding:8px 6px}}
 </style>
 <div class="top">
   <h1>Factory B Floor Map</h1>
@@ -311,6 +318,7 @@ h1{background:linear-gradient(90deg,#fff,#a5b4fc);-webkit-background-clip:text;c
   <button id="fcbtn" type="button" title="Factory 1 machines nearest to painting">Forecast</button>
   <button id="kpibtn" type="button" title="Numbers and alerts for the whole floor">KPIs &amp; alerts</button>
   <input id="search" class="search" type="search" placeholder="Find machine code…" autocomplete="off" aria-label="Find machine code"><span class="note" id="searchcnt"></span>
+  <span class="ftype" id="ftype" role="group" aria-label="Show one machine type"><button type="button" data-ft="" class="on">All</button><button type="button" data-ft="R">Router</button><button type="button" data-ft="C">CO2</button><button type="button" data-ft="M">Marker</button></span>
   <span class="note">Not to scale. Locations live from the "Floor Map" sheet tab (checked every 30 s); <span id="livenote">A / E / D % and dates copied 27 Nov 2026.</span><span class="editnote"> Drag a card, or tap a card then tap a column.</span></span>
 </div>
 
@@ -630,12 +638,22 @@ function cardEl(k){
 
 // Owner 12 Dec 2026: Delivered area (sheet G14). Its cards are kept but hidden; "Show" lists them so a wrong drop can be moved back.
 let showDL=false;
+// Owner 18 Dec 2026: "I need to add a filter button per category: Router, Co2, Marker". One type at a time (All = no filter);
+// the map, the floor totals and the phone list show only that type. Kept in this browser.
+let ftype="";try{ftype=localStorage.getItem("fmType")||""}catch(e){}if(!/^[RCM]?$/.test(ftype))ftype="";
+const vis=()=>ftype?cards.filter(k=>k.type===ftype):cards;
+function setFtype(t){ftype=t;try{localStorage.setItem("fmType",t)}catch(e){}render()}
+{const g=document.getElementById("ftype");if(g)g.onclick=e=>{const b=e.target.closest("[data-ft]");if(b)setFtype(b.dataset.ft)}}
+function renderFtype(){const g=document.getElementById("ftype");if(!g)return;const cs=cards.filter(k=>k.loc!=="DL");
+  g.querySelectorAll("[data-ft]").forEach(b=>{const t=b.dataset.ft,n=t?cs.filter(k=>k.type===t).length:cs.length;
+    b.classList.toggle("on",t===ftype);b.setAttribute("aria-pressed",String(t===ftype));b.innerHTML=`${t?TYPES[t][0]:"All"} <b>${n}</b>`})}
 function render(){
   today=new Date(new Date().toDateString());
   document.querySelectorAll(".cell .cards").forEach(c=>c.innerHTML="");
   tray.innerHTML="";let free=0,dl=0;
   BREAKS=ruleBreaks();
   cards.forEach(k=>{
+    if(ftype&&k.type!==ftype)return;                   // owner 18 Dec: type filter
     if(k.loc==="DL"){dl++;if(!showDL)return}
     const box=k.loc&&document.querySelector(`.cell[data-loc="${k.loc}"] .cards`);
     if(box)box.appendChild(cardEl(k));else{k.loc="";tray.appendChild(cardEl(k));free++}
@@ -655,6 +673,7 @@ function render(){
   const dsb=document.getElementById("dlshow");dsb.hidden=!dl;dsb.textContent=showDL?"Hide":"Show";
   document.getElementById("cnt").textContent=`(${free})`;
   document.querySelectorAll(".cell").forEach(c=>c.classList.toggle("warn",BREAKS.some(b=>b.loc===c.dataset.loc)));
+  renderFtype();
   renderTotals();
   applySearch();
   showDetail();
@@ -663,7 +682,7 @@ function render(){
 let BREAKS=[];
 // Phase 2: floor totals (one line above the map): machines on the floor, in each area, in each operation, late, rule breaks
 function renderTotals(){const el=document.getElementById("totals");if(!el)return;
-  const cs=cards.filter(k=>k.loc!=="DL"),lane=cs.filter(k=>/^[ABC]\d/.test(k.loc||"")).length,np=cs.filter(k=>!k.loc).length,late=cs.filter(k=>lateDays(k)>0).length;
+  const cs=vis().filter(k=>k.loc!=="DL"),lane=cs.filter(k=>/^[ABC]\d/.test(k.loc||"")).length,np=cs.filter(k=>!k.loc).length,late=cs.filter(k=>lateDays(k)>0).length;
   const ops={};cs.forEach(k=>{const o=opNow(k);if(o)ops[o]=(ops[o]||0)+1});
   const chip=(t,n,cls,id)=>`<span class="tot${cls?" "+cls:""}"${id?` id="${id}" role="button" tabindex="0"`:""}><b>${n}</b> ${t}</span>`;
   el.innerHTML=chip("on the floor",cs.length)+chip("in the lanes",lane)+chip("not placed",np)+(late?chip("late",late,"bad"):"")
@@ -806,8 +825,8 @@ const locName=l=>({P:"Pre-Assembly",S:"Storage",R:"Retouch",HP:"Hot Press",DL:"D
 function renderPhone(){
   const ph=document.getElementById("phone");if(!ph)return;
   const on=PHONE_ON&&matchMedia("(max-width:700px)").matches;ph.hidden=!on;document.body.classList.toggle("phone",on);if(!on)return;
-  const cs=cards.filter(k=>k.loc!=="DL"); // delivered machines are off the map
-  const at=l=>cards.filter(k=>k.loc===(l==="_"?"":l)), lateN=cs.filter(k=>lateDays(k)>0).length;
+  const cs=vis().filter(k=>k.loc!=="DL"); // delivered machines are off the map; owner 18 Dec: type filter
+  const at=l=>vis().filter(k=>k.loc===(l==="_"?"":l)), lateN=cs.filter(k=>lateDays(k)>0).length;
   if(pMove&&!cards.some(k=>k.code===pMove))pMove=null;
   let h=pMove?`<div class="pmvbar">Moving <b>${esc(pMove)}</b>: tap a block or area<button type="button" data-pmcancel>Cancel</button></div>`:"";
   if(!(document.getElementById("totals")||{}).innerHTML)h+=`<div class="psum"><span>${cs.length} machines</span>${lateN?`<span class="bad">${lateN} late</span>`:""}<span>${cs.filter(k=>!k.loc).length} not placed</span></div>`;
@@ -844,7 +863,8 @@ function applySearch(){
   document.querySelectorAll(".card").forEach(el=>{const k=cards.find(c=>c.code===el.dataset.code);
     const hit=!!q&&!!k&&[k.code,k.wo,k.stock].some(v=>String(v||"").toUpperCase().includes(q));
     el.classList.toggle("hit",hit);if(hit){n++;if(!first)first=el}});
-  document.getElementById("searchcnt").textContent=q?(n?`${n} found`:"Not on the map"):"";
+  const hid=q&&!n&&ftype&&cards.some(k=>k.type!==ftype&&[k.code,k.wo,k.stock].some(v=>String(v||"").toUpperCase().includes(q)));
+  document.getElementById("searchcnt").textContent=q?(n?`${n} found`:hid?"Hidden by the "+TYPES[ftype][0]+" filter":"Not on the map"):"";
   renderPhone();
   return first;
 }
@@ -1123,7 +1143,7 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="0b1f839f6c";
+const FM_BUILD="8a1135d62e";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
