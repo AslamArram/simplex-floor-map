@@ -316,6 +316,7 @@ h1{background:linear-gradient(90deg,#fff,#a5b4fc);-webkit-background-clip:text;c
   <button id="refbtn" type="button" title="Read the latest data from the sheet now">Refresh</button>
   <button id="latebtn" type="button" title="Machines late or due in the next 30 days">Late &amp; upcoming</button>
   <button id="fcbtn" type="button" title="Factory 1 machines nearest to painting">Forecast</button>
+  <button id="upbtn" type="button" title="Machines with UP in the Work Order, most ready first">Upcoming</button>
   <button id="kpibtn" type="button" title="Numbers and alerts for the whole floor">KPIs &amp; alerts</button>
   <input id="search" class="search" type="search" placeholder="Find machine code…" autocomplete="off" aria-label="Find machine code"><span class="note" id="searchcnt"></span>
   <span class="ftype" id="ftype" role="group" aria-label="Show one machine type"><button type="button" data-ft="" class="on">All</button><button type="button" data-ft="R">Router</button><button type="button" data-ft="C">CO2</button><button type="button" data-ft="M">Marker</button></span>
@@ -481,10 +482,30 @@ function fmForecastTab(values){const v=values||[],h=(v[0]||[]).map(x=>String(x??
   for(const r of v.slice(1)){const code=g(r,"Code");if(!code)continue;const type=g(r,"Type"),lvl=Number(g(r,"Level"));
     at=at||g(r,"Updated");
     out.push({code,type,client:g(r,"Client"),model:g(r,"Model"),due:fmIso(g(r,"Due Date")),
-      parts:type==="Router"?[["Base",g(r,"Base / Body")],["Gantry",g(r,"Gantry")]]:[["Body",g(r,"Base / Body")]],
-      specs:[["Base","Base code"],["Gantry","Gantry size"],["Head","Head"],["Shoulder","Shoulder"]].map(([l,n])=>[l,g(r,n)]).filter(x=>x[1]),
+      parts:type==="Router"?[["Base",g(r,"Base / Body")],["Gantry",g(r,"Gantry")]]:type==="CO2"?[["Body",g(r,"Base / Body")]]:[],
+      specs:[["Base","Base code"],["Gantry","Gantry size"],["Head","Head"],["Shoulder","Shoulder"]].map(([l,n])=>[l,g(r,n)]).filter(x=>x[1]),where:g(r,"Location"),
       lvl:isNaN(lvl)?FC_ORDER.length+1:lvl,best:lvl})}
   return out.length?{list:out,at}:null}
+// Owner 19 Dec 2026: "upcoming machines ... not delivered ... a code UP or up in the cell of codes ... first the most readiness,
+// then according to due dates" ("Own Upcoming button"). Same rules as scripts/TabGroups.gs fmUpcomingList_ (a node test keeps
+// them equal). get(tab) -> values from A1. Used when the Upcoming tab is missing. Returns the Forecast list shape + where.
+const FC_UP_TABS=[["Router","Router - Work Order","Router - Data Base",[["Base","Base"],["Gantry","Gantry"]],"Model",[["Base","Base code"],["Gantry","Gant.Size"],["Head","HEAD"],["Shoulder","G-Sh"]]],
+  ["CO2","CO2 - Work Order","Co2 - Data Base",[["Body","Body"]],"Size",[]],["Marker","Marker - Work Order","Marker - Data Base",[],"",[]]];
+function fmUpcomingFrom(get){const n=FC_ORDER.length,out=[],seen={},cl=v=>String(v??"").replace(/[\u200B-\u200D\uFEFF]/g,"").trim();
+  for(const [type,woT,dbT,parts,model,specs] of FC_UP_TABS){const wo=get(woT)||[],db=get(dbT)||[];
+    const hi=wo.findIndex(r=>(r||[]).some(c=>/^machine\s*code$/i.test(cl(c))));if(hi<0)continue;
+    const wh=wo[hi].map(c=>cl(c).toLowerCase().replace(/\s+/g," ")),iC=wh.indexOf("machine code"),iD=wh.indexOf("due date"),iS=wh.indexOf("state");
+    const dh=(db[0]||[]).map(c=>cl(c).toLowerCase()),dc=c=>c?dh.indexOf(c.toLowerCase()):-1,iK=dc("Code"),iL=dc("location"),by={};
+    for(let j=1;j<db.length;j++){const k=iK<0?"":cl((db[j]||[])[iK]).toUpperCase();if(!k)continue;const f1=iL>=0&&cl(db[j][iL]).toLowerCase()==="factory 1";if(!by[k]||(f1&&!by[k].f1))by[k]={r:db[j],f1}}
+    for(let i=hi+1;i<wo.length;i++){const r=wo[i]||[],code=iC<0?"":cl(r[iC]);
+      if(!code||!cl(r[1]).split(/[\s,;\/]+/).some(x=>x.toUpperCase()==="UP"))continue;
+      if(/^delivered$/i.test(cl(r[iD]))||(iS>=0&&/^deliv(er)?e?d$/i.test(cl(r[iS]))))continue;
+      const key=code.toUpperCase();if(seen[key])continue;seen[key]=1;
+      const d=by[key]?by[key].r:[],g=c=>{const j=dc(c);return j<0?"":cl(d[j])},w=parts.map(([p,c])=>[p,fcWord(g(c))]);
+      const lv=!w.length||w.every(p=>!p[1])?[n+1]:w.some(p=>FC_SKIP.test(p[1]))?[n+2]:w.map(p=>p[1]?fcLevel(p[1]):n+1);
+      out.push({code,type,client:g("Name"),model:model?g(model):"",due:fmIso(cl(r[iD]))||fmIso(g("Due Date")),parts:w,
+        specs:specs.map(([l,c])=>[l,g(c)]).filter(([l,v])=>v&&!/^(none|#n\/a|-+)$/i.test(v)),where:g("location"),lvl:Math.max(...lv),best:Math.min(...lv)})}}
+  return out.sort((a,b)=>a.lvl-b.lvl||a.best-b.best||(a.due||"9999").localeCompare(b.due||"9999")||a.code.localeCompare(b.code))}
 
 // Snapshot 27 Nov 2026. Location and A/E/D % from 'Machine-Location'; work order code, due and arrival dates from the Work Order tabs.
 // Removed: markers 140, 142-148, 150, 153, 155, 157-160 (Due Date cell in Marker - Work Order reads DELIVERED).
@@ -991,13 +1012,13 @@ async function openLate(){
 document.getElementById("latebtn").onclick=()=>openLate();
 // Owner 16 Dec 2026: Forecast = Factory 1 machines nearest to painting (Router: Base and Gantry both; CO2: Body). Marker left out.
 const fcCard=x=>{const u=x.code.toUpperCase();return cards.find(c=>[c.code,c.wo,c.stock].some(v=>v&&v.toUpperCase()===u))};
-const fcName=l=>l<FC_ORDER.length?(FC_NAME[FC_ORDER[l]]||"Worst part at "+FC_ORDER[l]):l===FC_ORDER.length?"Stage order not set":"No stage";
+const fcName=l=>l<FC_ORDER.length?(FC_NAME[FC_ORDER[l]]||"Worst part at "+FC_ORDER[l]):l===FC_ORDER.length?"Stage order not set":l===FC_ORDER.length+1?"No stage":"Hold, cancelled or out";
 function fcRow(x){const k=fcCard(x),d=x.due?lDays(x.due):null;
   return `<button type="button" class="lrow fcrow" data-lcode="${esc(k?k.code:"")}"><b>${esc(x.code)} <span class="note">${esc(x.type)}${x.model?" "+esc(x.model):""}</span></b>`+
     `<span class="r">${x.due?"due "+esc(fmt(x.due))+(d<0?` · <span class="bad">${-d} d late</span>`:` · in ${d} d`):"no due date"}</span>`+
     `<span class="fcparts">${x.parts.map(([p,w])=>`<span class="fcp${w==="PAINT"?" paint":w==="RFP"?" rfp":""}"><i>${esc(p)}</i>${esc(w||"–")}</span>`).join("")}</span>`+
-    specsHtml(x.specs)+`<small>${esc(x.client)}${k&&k.loc?" · on map "+esc(k.loc):""}</small></button>`}
-function fcGroups(list){if(!list.length)return'<p class="note">No Router or CO2 machine in Factory 1 at a stage.</p>';
+    specsHtml(x.specs)+`<small>${esc(x.client)}${x.where?" · "+esc(x.where):""}${k&&k.loc?" · on map "+esc(k.loc):""}</small></button>`}
+function fcGroups(list,none){if(!list.length)return`<p class="note">${none||"No Router or CO2 machine in Factory 1 at a stage."}</p>`;
   const by={};list.forEach(x=>(by[x.lvl]=by[x.lvl]||[]).push(x));
   return Object.keys(by).map(Number).sort((a,b)=>a-b).map(l=>`<details class="lcat"${l<=1?" open":""}><summary>${esc(fcName(l))} <span class="note">${by[l].length}</span></summary>${by[l].map(fcRow).join("")}</details>`).join("")}
 let FCAST=null;
@@ -1018,6 +1039,26 @@ async function openForecast(){
   if(!mdlg.open)mdlg.showModal();
 }
 {const fb=document.getElementById("fcbtn");if(fb)fb.onclick=()=>openForecast();}
+// Owner 19 Dec 2026: Upcoming = machines with UP in the codes cell (column B) of their Work Order tab and not delivered,
+// most ready first (same stage order as the Forecast), then by due date. Reads the "Upcoming" tab (rebuilt every 4 hours).
+let UPC=null;
+async function openUpcoming(){
+  mOpenFor="#up";document.getElementById("mtitle").textContent="Upcoming machines";document.getElementById("msub").textContent="";
+  const mb=document.getElementById("mbody");
+  if(typeof fetchUpcoming!=="function"){mb.innerHTML='<p class="note">Not available here.</p>';if(!mdlg.open)mdlg.showModal();return}
+  if(!UPC||Date.now()-UPC.t>300000){mb.innerHTML='<p class="note">Reading the Upcoming tab…</p>';if(!mdlg.open)mdlg.showModal();
+    try{const r=await fetchUpcoming(),ft=r.tab?fmForecastTab(r.tab):null;
+      UPC=ft?{t:Date.now(),at:"updated "+(ft.at||"?"),list:ft.list}:r.tab?{t:Date.now(),at:"read "+hhmm(new Date()),list:[]}:{t:Date.now(),at:"read "+hhmm(new Date())+" from the Work Order tabs",list:fmUpcomingFrom(r.get)}}
+    catch(e){if(mOpenFor==="#up")mb.innerHTML=`<p class="note">Could not read the sheet (${esc((e&&e.message)||e)}).</p>`;return}
+    if(mOpenFor!=="#up")return}
+  document.getElementById("msub").textContent=UPC.list.length+" with UP in the Work Order · "+UPC.at;
+  const ty=t=>UPC.list.filter(x=>x.type===t),sec=t=>ty(t).length?`<h3>${t} (${ty(t).length})</h3>`+fcGroups(ty(t)):"";
+  mb.innerHTML=`<p class="note">Not delivered and UP in the codes cell (column B) of the Work Order. Most ready first, then by due date. Stage order: ${FC_ORDER.slice().reverse().join(" → ")}. Markers have no stages in the Data Base, so they go by due date.</p>`+
+    (UPC.list.length?sec("Router")+sec("CO2")+sec("Marker"):'<p class="note">No machine has UP in its Work Order now.</p>');
+  mb.querySelectorAll("[data-lcode]").forEach(b=>b.onclick=()=>{if(b.dataset.lcode)openDetails(b.dataset.lcode)});
+  if(!mdlg.open)mdlg.showModal();
+}
+{const ub=document.getElementById("upbtn");if(ub)ub.onclick=()=>openUpcoming();}
 {const sb=document.getElementById("schembtn");if(sb)sb.onclick=()=>openSchematic();const kb=document.getElementById("kpibtn");if(kb)kb.onclick=()=>openKpis();}
 // Phase 3 (review bug 20): Enter works like a tap on a card, a block or an area (keyboard use)
 document.addEventListener("keydown",e=>{if(e.key!=="Enter"||e.target.closest("input,button,textarea,select,a,#mdlg"))return;
@@ -1126,6 +1167,7 @@ async function loadFileFeed(){
   if(!liveGot)setSync(liveFailed?"Sheet slow, showing saved copy of "+copyAt:"Saved copy of "+copyAt+" · getting live…",liveFailed); // review 14 Dec: say how old the copy is
 }
 const fetchLate=()=>feed({q:"late"});
+const fetchUpcoming=()=>feed({q:"upcoming"},90000); // owner 19 Dec 2026: {tab} = the ranked Upcoming list
 const fetchForecast=()=>feed({q:"forecast"},90000); // owner 16 Dec 2026: {router, co2} = Factory 1 rows of the two Data Base tabs // owner 9 Dec: made on request when the saved copy has no list yet
 // Owner 15 Dec 2026 ("the data doesn't come, still loading"): details opened before the saved copy (snap.json) arrived went to
 // the slow sheet and waited up to 6 min. Now they wait for the copy first (max 20 s), and the sheet gets 90 s, then a clear message.
@@ -1143,7 +1185,7 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="8a1135d62e";
+const FM_BUILD="0b7ff9690c";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
