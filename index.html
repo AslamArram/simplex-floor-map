@@ -595,6 +595,9 @@ let cards;try{cards=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){}
 if(!cards)cards=fresh();
 // Owner rule 27 Nov: never duplicate codes (keep the first card of each code)
 {const seen=new Set();cards=cards.filter(k=>{const id=String(k.code).trim().toUpperCase();if(seen.has(id))return false;seen.add(id);return true})}
+// Owner 20 Dec 2026 ("fiber laser still had the same error"): a card kept in this browser keeps the type it got when it was made, so the two
+// Fiber placeholders saved as "Other" before the Fiber rule stayed "Other" and C4-C6 still refused them. A stored "Other" is typed again now.
+cards.forEach(k=>{if(k&&k.type==="O"){const t=typeOf(k.code);if(t!=="O")k.type=t}});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cards))}catch(e){}};
 // ---- Owner 20 Dec 2026: "a button in the card to add a comment": one note per machine, kept in the hidden tab "Floor Map Comments"
 // (A machine code, B last edited, C who, D note). Saving replaces the machine's old note; an empty note deletes it.
@@ -1286,7 +1289,7 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="2a27f0e357";
+const FM_BUILD="a0523f6900";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
