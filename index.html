@@ -37,7 +37,7 @@ h1{font-family:var(--display);font-weight:700;font-size:1.8rem;margin:0;letter-s
 .cell.has{border-style:solid}
 .cell.over,.cell.can{border-color:var(--sel);border-style:solid}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;min-width:0}
-.cell.dense .cards{grid-template-columns:repeat(auto-fill,minmax(70px,1fr))}
+.cell.dense .cards{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))} /* owner 20 Dec 2026 "fix the overlap": was 70px, too narrow for the spec chips */
 .card{position:relative;min-width:0;background:linear-gradient(135deg,color-mix(in srgb,var(--cc) 10%,var(--spot)) 0%,var(--spot) 70%);border:1px solid color-mix(in srgb,var(--cc) 22%,transparent);border-radius:10px;padding:5px 8px 6px;cursor:grab;user-select:none;touch-action:none;font-size:.72rem;line-height:1.2;box-shadow:0 2px 8px color-mix(in srgb,var(--cc) 14%,transparent);transition:transform .15s,box-shadow .15s}
 .card:hover{transform:translateY(-1px);box-shadow:0 6px 16px color-mix(in srgb,var(--cc) 22%,transparent)}
 .card.sel{outline:2px solid var(--sel);outline-offset:1px}
@@ -302,6 +302,9 @@ h1{background:linear-gradient(90deg,#fff,#a5b4fc);-webkit-background-clip:text;c
 .specs{display:flex;flex-wrap:wrap;gap:3px 5px;margin:3px 0 1px;font:600 .68rem var(--mono)}
 .specs span{border:1px solid var(--line);border-radius:6px;padding:1px 5px;white-space:nowrap}
 .specs i{font-style:normal;color:var(--muted);font-weight:500;margin-right:4px}
+/* Owner 20 Dec 2026 ("fix the overlap", laptop Storage panel): a chip wraps inside its card instead of running into the next card */
+.card .specs span{white-space:normal;overflow-wrap:anywhere;min-width:0;max-width:100%}
+.card{overflow:hidden}
 .pt .specs{margin:4px 0 2px}
 .lrow .specs,.fcparts{grid-column:1/-1}
 .fcparts{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0}
@@ -1248,7 +1251,7 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="2aebe6941d";
+const FM_BUILD="24eca375a8";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
