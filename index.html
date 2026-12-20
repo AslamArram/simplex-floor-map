@@ -103,6 +103,11 @@ body.view .card{cursor:pointer}
 button:focus-visible,.card:focus-visible,.cell:focus-visible{outline:2px solid var(--sel);outline-offset:1px}
 @media (prefers-reduced-motion:reduce){.card{transition:none}}
 .card .info{flex:none;width:18px;height:18px;padding:0;border-radius:50%;font:600 .62rem/16px var(--mono);text-align:center;color:var(--cc);border-color:color-mix(in srgb,var(--cc) 35%,transparent);background:transparent}
+/* owner 20 Dec 2026: note button and note text on the cards */
+.card .notebtn{flex:none;width:18px;height:18px;padding:0;border-radius:50%;font:600 .62rem/16px var(--mono);text-align:center;color:var(--cc);border-color:color-mix(in srgb,var(--cc) 35%,transparent);background:transparent;cursor:pointer}
+.card .notebtn.has{background:color-mix(in srgb,var(--cc) 22%,transparent)}
+.cnote{margin:3px 0 1px;padding:3px 6px;border-radius:6px;font-size:.66rem;line-height:1.3;color:var(--ink);background:color-mix(in srgb,var(--accent,#f0a540) 16%,transparent);border:1px solid color-mix(in srgb,var(--accent,#f0a540) 35%,transparent);white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nine .card .cnote,.dense .card .cnote{display:none}
 /* owner 20 Dec 2026: ▲ ▼ order buttons on the cards of a block with 2+ machines (hidden in the small C11 and crowded slots) */
 .card .ord{flex:none;display:flex;gap:3px}
 .card .ord button{width:22px;height:20px;padding:0;border-radius:6px;font-size:.6rem;line-height:18px;color:var(--cc);border-color:color-mix(in srgb,var(--cc) 35%,transparent);background:transparent;cursor:pointer}
@@ -284,6 +289,9 @@ h1{background:linear-gradient(90deg,#fff,#a5b4fc);-webkit-background-clip:text;c
   .prw{display:flex;gap:8px;align-items:stretch}
   .prw .pr{flex:1;min-width:0}
   .pmv{flex:none;width:68px;border-radius:16px;font-weight:600;font-size:.85rem}
+  .pside{flex:none;display:flex;flex-direction:column;gap:6px;width:68px}.pside .pmv{flex:1;width:auto}
+  .pnote{flex:1;border-radius:16px;font-weight:600;font-size:.85rem}.pnote.has{outline:2px solid var(--accent,#f0a540);outline-offset:-2px}
+  .pt .cnote{display:-webkit-box;margin-top:6px;font-size:.8rem}
   /* owner 20 Dec 2026: up / down order buttons on the machines of a block with 2+ machines */
   .pord{flex:none;display:flex;flex-direction:column;gap:6px;width:44px}
   .pord button{flex:1;min-height:44px;border-radius:12px;font-size:1rem;line-height:1;padding:0}
@@ -582,6 +590,22 @@ if(!cards)cards=fresh();
 // Owner rule 27 Nov: never duplicate codes (keep the first card of each code)
 {const seen=new Set();cards=cards.filter(k=>{const id=String(k.code).trim().toUpperCase();if(seen.has(id))return false;seen.add(id);return true})}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cards))}catch(e){}};
+// ---- Owner 20 Dec 2026: "a button in the card to add a comment": one note per machine, kept in the hidden tab "Floor Map Comments"
+// (A machine code, B last edited, C who, D note). Saving replaces the machine's old note; an empty note deletes it.
+let NOTES={}; // CODE -> {text, when, who}
+const noteOf=k=>[k.code,k.wo,k.stock].map(x=>x&&NOTES[String(x).toUpperCase()]).find(Boolean)||null;
+function notesSet(rows){const m={};for(const r of (rows||[]).slice(1)){const c=String((r||[])[0]||"").trim().toUpperCase(),t=String((r||[])[3]||"").trim();if(c&&t&&!m[c])m[c]={text:t,when:String(r[1]||""),who:String(r[2]||"")}}NOTES=m;render()}
+const noteHtml=k=>{const n=noteOf(k);return n?`<div class="cnote" title="${esc(n.text)}">${esc(n.text)}</div>`:""};
+const noteBtn=k=>VIEW||typeof saveNote!=="function"?"":`<button type="button" class="notebtn${noteOf(k)?" has":""}" data-note="${esc(k.code)}" title="${noteOf(k)?"Edit the note":"Add a note"}" aria-label="Note for ${esc(k.code)}">✎</button>`;
+function openNote(code){const k=cards.find(c=>c.code===code);if(!k||typeof saveNote!=="function")return;const n=noteOf(k),d=document.getElementById("mdlg");
+  mOpenFor="#note";document.getElementById("mtitle").textContent="Note for "+code;document.getElementById("msub").textContent=n?("Last edited "+n.when+(n.who?" by "+n.who:"")):"";
+  document.getElementById("mbody").innerHTML=`<textarea id="notetext" maxlength="500" rows="5" style="width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:8px;border-radius:8px" placeholder="Type the note for this machine">${esc(n?n.text:"")}</textarea>
+    <p class="note">One note per machine: saving replaces the old note. Save an empty note to delete it.</p><div style="display:flex;justify-content:flex-end"><button type="button" id="notesave">Save note</button></div><p class="note" id="notemsg" role="status"></p>`;
+  if(!d.open)d.showModal();
+  document.getElementById("notesave").onclick=async()=>{const b=document.getElementById("notesave"),msg=document.getElementById("notemsg"),t=document.getElementById("notetext").value.trim();
+    b.disabled=true;msg.textContent="Saving…";
+    try{await saveNote(k.code,t);msg.textContent="Saved";if(mOpenFor==="#note")d.close()}
+    catch(e){msg.textContent="Not saved ("+((e&&(e.message||e.code))||e)+"). Your text is still here: tap Save note again."}finally{b.disabled=false}}}
 let today=new Date(new Date().toDateString()); // review 14 Dec: renewed at each render (installed app stays open for days)
 const isoDay=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); // local day, not UTC
 const fmt=s=>dOf(s).toLocaleDateString("en-GB",{day:"numeric",month:"short"});
@@ -674,7 +698,7 @@ function cardEl(k){
   // Owner 20 Dec 2026 ("swapping isn't appear on my laptop"): the same ▲ ▼ on the cards of a block with 2+ machines in the wide layout
   const sib=k.loc&&validLoc(k.loc)?vis().filter(c=>c.loc===k.loc):[],si=sib.indexOf(k);
   const ord=sib.length>1?`<span class="ord"><button type="button" data-pord="-1" data-pocode="${esc(k.code)}" title="Move up in ${esc(k.loc)}" aria-label="Move ${esc(k.code)} up"${si?"":" disabled"}>▲</button><button type="button" data-pord="1" data-pocode="${esc(k.code)}" title="Move down in ${esc(k.loc)}" aria-label="Move ${esc(k.code)} down"${si<sib.length-1?"":" disabled"}>▼</button></span>`:"";
-  e.innerHTML=`${PHOTO[k.type]?`<img class="pic" src="${PHOTO[k.type]}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:""}<div class="row"><span class="code">${titleHtml(k)}</span><span class="type">${tn}${k.size?" "+esc(k.size):""}</span>${ord}<button type="button" class="info" data-info="${esc(k.code)}" title="Machine details" aria-label="Machine details">i</button></div>${specsHtml(specsOf(k))}
+  e.innerHTML=`${PHOTO[k.type]?`<img class="pic" src="${PHOTO[k.type]}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:""}<div class="row"><span class="code">${titleHtml(k)}</span><span class="type">${tn}${k.size?" "+esc(k.size):""}</span>${ord}${noteBtn(k)}<button type="button" class="info" data-info="${esc(k.code)}" title="Machine details" aria-label="Machine details">i</button></div>${specsHtml(specsOf(k))}${noteHtml(k)}
    <div class="stage"><b>${stage(k)}</b>${opNow(k)?` · <span class="opnow">${esc(opNow(k))}</span>`:""}</div>${!k.loc&&k.was?`<div class="stage wasnote">Was in ${esc(locName(k.was.loc))} until ${esc(fmt(k.was.day))}</div>`:""}<div class="stage">${[k.arr?"Arr "+fmt(k.arr):"",k.due?"Due "+fmt(k.due)+(lateDays(k)?` <span class="late">${lateDays(k)}d late</span>`:""):"",inFactory(k)!=null?inFactory(k)+" d in factory":""].filter(x=>x).join(" · ")}</div>${k.techs&&k.techs.length?`<div class="techrow"><button type="button" class="techbtn" data-tech="${esc(k.code)}">Tech (${k.techs.length})</button></div>${techOpen.has(k.code)?`<div class="stage tech">${k.techs.map(t=>`<div><b>${esc(t[1])}d</b> ${esc(t[0])}</div>`).join("")}</div>`:""}`:""}${k.loc==="S"?`<div class="stored">Stored ${k.stored?fmt(k.stored):"date unknown"}</div>`:""}${shipTxt(k)?`<div class="ship${shipPast(k)?" past":""}">${shipTxt(k)}</div>`:""}
    <div class="bars">${bar("A",k.a)}${bar("E",k.e)}${bar("D",k.d)}</div>${opsHtml(k)}`;
   if(BREAKS.some(b=>b.codes.includes(k.code)))e.classList.add("warn");
@@ -834,10 +858,14 @@ function showDetail(){
 
 // Phase 2 (review bug 18): a card that goes to Not placed keeps a note of where it was and when
 function markWas(k,loc){if(k.loc&&!loc)k.was={loc:k.loc,day:isoDay(today)};else if(loc)delete k.was}
+// Owner 20 Dec 2026 ("when I drop the fiber laser machine it doesn't respond"): a refused move is also shown for 5 s at the bottom of the screen
+function toast(t){let el=document.getElementById("fmtoast");if(!el){el=document.createElement("div");el.id="fmtoast";el.setAttribute("role","status");
+  el.style.cssText="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:50;max-width:min(92vw,520px);padding:10px 16px;border-radius:12px;font:600 .9rem var(--mono,monospace);background:var(--late,#e5484d);color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.35);text-align:center";document.body.appendChild(el)}
+  el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{el.hidden=true},5000)}
 function place(code,loc){
   if(VIEW)return; // view-only page (public link): no moves
   const k=cards.find(c=>c.code===code);if(!k)return;
-  const no=t=>{setSync(t,1);render();}; // owner 1 Dec: say why a move is refused (it used to snap back silently)
+  const no=t=>{setSync(t,1);toast(t);render();}; // owner 1 Dec: say why a move is refused (it used to snap back silently); owner 20 Dec: also at the bottom, the top line is off screen on a phone
   if(loc&&loc!==k.loc&&cards.filter(c=>c.loc===loc).length>=cap(loc))return no(`${loc} is full: move ${cards.filter(c=>c.loc===loc).map(c=>c.code).join(", ")} out first`); // block full
   if(loc==="C10"&&k.type!=="C")return no("C10 takes CO2 machines only"); // owner 27 Nov: C10 is CO2 only
   if(/^C[4-6]$/.test(loc)&&k.type!=="F")return no(loc+" takes Fiber machines only"); // owner 27 Nov: Fiber blocks C4-C6 take Fiber only
@@ -847,6 +875,7 @@ function place(code,loc){
 }
 
 document.addEventListener("click",e=>{
+  const nb=e.target.closest("[data-note]");if(nb){e.stopImmediatePropagation();openNote(nb.dataset.note);return} // owner 20 Dec 2026: note button
   const po=e.target.closest("[data-pord]");if(po){e.stopImmediatePropagation();if(!po.disabled)moveInBlock(po.dataset.pocode,+po.dataset.pord);return} // ▲ ▼ (cards and phone list)
   const ib=e.target.closest(".info");if(ib){e.stopPropagation();openDetails(ib.dataset.info);return}
   const tb=e.target.closest(".techbtn");if(tb){e.stopPropagation();const c=tb.dataset.tech;techOpen.has(c)?techOpen.delete(c):techOpen.add(c);render();return}
@@ -893,9 +922,9 @@ function renderPhone(){
   h+=list.length?list.map((k,i)=>{const [tn,tc]=TYPES[k.type],ld=lateDays(k),mb=v=>`<i><s style="width:${v||0}%"></s></i>`;
     const ord=ordOn?`<span class="pord"><button type="button" class="pup" data-pord="-1" data-pocode="${esc(k.code)}" aria-label="Move ${esc(k.code)} up"${i?"":" disabled"}>▲</button><button type="button" class="pdn" data-pord="1" data-pocode="${esc(k.code)}" aria-label="Move ${esc(k.code)} down"${i<list.length-1?"":" disabled"}>▼</button></span>`:"";
     return (VIEW&&!ordOn?"":'<div class="prw">')+ord+`<button type="button" class="pr" data-pcode="${esc(k.code)}" style="--cc:var(${tc})">${PHOTO[k.type]?`<img src="${PHOTO[k.type]}" alt="" loading="lazy" onerror="this.remove()">`:`<span class="pi">${tn}</span>`}
-      <span class="pt"><span class="pc">${titleHtml(k)}<small>${esc(whereName(k))}</small></span>${specsHtml(specsOf(k))}
+      <span class="pt"><span class="pc">${titleHtml(k)}<small>${esc(whereName(k))}</small></span>${specsHtml(specsOf(k))}${noteHtml(k).replace(/^<div/,"<span").replace(/div>$/,"span>")}
       <span class="ps" style="display:block">${stage(k)}${opNow(k)?` · <span class="opnow">${esc(opNow(k))}</span>`:""}${k.due?" · Due "+fmt(k.due):""}${ld?` · <em>${ld}d late</em>`:""}</span>${shipTxt(k)?`<span class="ps pship" style="display:block">${shipTxt(k)}</span>`:""}
-      <span class="pbar">${mb(k.a)}${mb(k.e)}${mb(k.d)}</span>${opsHtml(k)}${BREAKS.some(b=>b.codes.includes(k.code))?`<span class="ps pwarn" style="display:block">${esc(BREAKS.find(b=>b.codes.includes(k.code)).msg)}</span>`:""}</span></button>`+(VIEW?(ordOn?"</div>":""):`<button type="button" class="pmv${pMove===k.code?" on":""}" data-pmove="${esc(k.code)}">${pMove===k.code?"Moving":"Move"}</button></div>`)}).join(""):`<div class="pempty">No machines here.</div>`;
+      <span class="pbar">${mb(k.a)}${mb(k.e)}${mb(k.d)}</span>${opsHtml(k)}${BREAKS.some(b=>b.codes.includes(k.code))?`<span class="ps pwarn" style="display:block">${esc(BREAKS.find(b=>b.codes.includes(k.code)).msg)}</span>`:""}</span></button>`+(VIEW?(ordOn?"</div>":""):`<span class="pside"><button type="button" class="pmv${pMove===k.code?" on":""}" data-pmove="${esc(k.code)}">${pMove===k.code?"Moving":"Move"}</button>${typeof saveNote==="function"?`<button type="button" class="pnote${noteOf(k)?" has":""}" data-note="${esc(k.code)}">Note</button>`:""}</span></div>`)}).join(""):`<div class="pempty">No machines here.</div>`;
   ph.innerHTML=h+"</div>";
 }
 document.addEventListener("click",e=>{
@@ -1251,7 +1280,7 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="24eca375a8";
+const FM_BUILD="300cc04074";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
