@@ -103,6 +103,12 @@ body.view .card{cursor:pointer}
 button:focus-visible,.card:focus-visible,.cell:focus-visible{outline:2px solid var(--sel);outline-offset:1px}
 @media (prefers-reduced-motion:reduce){.card{transition:none}}
 .card .info{flex:none;width:18px;height:18px;padding:0;border-radius:50%;font:600 .62rem/16px var(--mono);text-align:center;color:var(--cc);border-color:color-mix(in srgb,var(--cc) 35%,transparent);background:transparent}
+/* owner 20 Dec 2026 ("fix", narrow Pre-Assembly / Storage cards): the code keeps its own line; ✎ ▲ ▼ i go under it when there is no room */
+.card .row{flex-wrap:wrap;row-gap:3px}
+.card .row .code{min-width:auto;flex:1 1 auto}
+.dense .card .code .cn{overflow-wrap:normal}
+.card .ship{max-width:100%;white-space:normal}
+.bars div{min-width:0;overflow:hidden;white-space:nowrap}
 /* owner 20 Dec 2026: note button and note text on the cards */
 .card .notebtn{flex:none;width:18px;height:18px;padding:0;border-radius:50%;font:600 .62rem/16px var(--mono);text-align:center;color:var(--cc);border-color:color-mix(in srgb,var(--cc) 35%,transparent);background:transparent;cursor:pointer}
 .card .notebtn.has{background:color-mix(in srgb,var(--cc) 22%,transparent)}
@@ -1280,7 +1286,7 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="300cc04074";
+const FM_BUILD="2a27f0e357";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
