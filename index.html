@@ -278,6 +278,10 @@ h1{background:linear-gradient(90deg,#fff,#a5b4fc);-webkit-background-clip:text;c
   .prw{display:flex;gap:8px;align-items:stretch}
   .prw .pr{flex:1;min-width:0}
   .pmv{flex:none;width:68px;border-radius:16px;font-weight:600;font-size:.85rem}
+  /* owner 20 Dec 2026: up / down order buttons on the machines of a block with 2+ machines */
+  .pord{flex:none;display:flex;flex-direction:column;gap:6px;width:44px}
+  .pord button{flex:1;min-height:44px;border-radius:12px;font-size:1rem;line-height:1;padding:0}
+  .pord button:disabled{opacity:.3}
   .pmv.on{outline:2.5px solid var(--sel);outline-offset:1px}
   .pmvbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;padding:10px 12px;border-radius:12px;background:var(--floor);border:1.5px solid var(--sel);font-size:.9rem}
   .pmvbar button{padding:6px 12px;border-radius:10px}
@@ -861,17 +865,21 @@ function renderPhone(){
   if(q){list=cs.filter(k=>[k.code,k.wo,k.stock].some(v=>String(v||"").toUpperCase().includes(q)));title=`Search “${esc(searchEl.value.trim())}”`}
   else if(pSel!=null){list=at(pSel);title=pSel.length<=3&&/\d/.test(pSel)?`Block ${pSel}`:locName(pSel==="_"?"":pSel)}
   else{list=cs.filter(k=>lateDays(k)>0).sort((a,b)=>lateDays(b)-lateDays(a));title="Late machines"}
-  h+=`<div class="plt">${title}<small>${list.length} · tap a block above</small></div><div class="pl">`;
-  h+=list.length?list.map(k=>{const [tn,tc]=TYPES[k.type],ld=lateDays(k),mb=v=>`<i><s style="width:${v||0}%"></s></i>`;
-    return (VIEW?"":'<div class="prw">')+`<button type="button" class="pr" data-pcode="${esc(k.code)}" style="--cc:var(${tc})">${PHOTO[k.type]?`<img src="${PHOTO[k.type]}" alt="" loading="lazy" onerror="this.remove()">`:`<span class="pi">${tn}</span>`}
+  // Owner 20 Dec 2026: up / down buttons on the machines of a block that holds 2 or more (not in search, areas or the late list)
+  const ordOn=!q&&pSel!=null&&validLoc(pSel)&&list.length>1;
+  h+=`<div class="plt">${title}<small>${list.length} · ${ordOn?(VIEW?"use ▲ ▼ to change the order (this phone only)":"use ▲ ▼ to change the order, then Save"):"tap a block above"}</small></div><div class="pl">`;
+  h+=list.length?list.map((k,i)=>{const [tn,tc]=TYPES[k.type],ld=lateDays(k),mb=v=>`<i><s style="width:${v||0}%"></s></i>`;
+    const ord=ordOn?`<span class="pord"><button type="button" class="pup" data-pord="-1" data-pocode="${esc(k.code)}" aria-label="Move ${esc(k.code)} up"${i?"":" disabled"}>▲</button><button type="button" class="pdn" data-pord="1" data-pocode="${esc(k.code)}" aria-label="Move ${esc(k.code)} down"${i<list.length-1?"":" disabled"}>▼</button></span>`:"";
+    return (VIEW&&!ordOn?"":'<div class="prw">')+ord+`<button type="button" class="pr" data-pcode="${esc(k.code)}" style="--cc:var(${tc})">${PHOTO[k.type]?`<img src="${PHOTO[k.type]}" alt="" loading="lazy" onerror="this.remove()">`:`<span class="pi">${tn}</span>`}
       <span class="pt"><span class="pc">${titleHtml(k)}<small>${k.loc?esc(locName(k.loc)):"Not placed"}</small></span>${specsHtml(specsOf(k))}
       <span class="ps" style="display:block">${stage(k)}${opNow(k)?` · <span class="opnow">${esc(opNow(k))}</span>`:""}${k.due?" · Due "+fmt(k.due):""}${ld?` · <em>${ld}d late</em>`:""}</span>${shipTxt(k)?`<span class="ps pship" style="display:block">${shipTxt(k)}</span>`:""}
-      <span class="pbar">${mb(k.a)}${mb(k.e)}${mb(k.d)}</span>${opsHtml(k)}${BREAKS.some(b=>b.codes.includes(k.code))?`<span class="ps pwarn" style="display:block">${esc(BREAKS.find(b=>b.codes.includes(k.code)).msg)}</span>`:""}</span></button>`+(VIEW?"":`<button type="button" class="pmv${pMove===k.code?" on":""}" data-pmove="${esc(k.code)}">${pMove===k.code?"Moving":"Move"}</button></div>`)}).join(""):`<div class="pempty">No machines here.</div>`;
+      <span class="pbar">${mb(k.a)}${mb(k.e)}${mb(k.d)}</span>${opsHtml(k)}${BREAKS.some(b=>b.codes.includes(k.code))?`<span class="ps pwarn" style="display:block">${esc(BREAKS.find(b=>b.codes.includes(k.code)).msg)}</span>`:""}</span></button>`+(VIEW?(ordOn?"</div>":""):`<button type="button" class="pmv${pMove===k.code?" on":""}" data-pmove="${esc(k.code)}">${pMove===k.code?"Moving":"Move"}</button></div>`)}).join(""):`<div class="pempty">No machines here.</div>`;
   ph.innerHTML=h+"</div>";
 }
 document.addEventListener("click",e=>{
   if(e.target.closest("[data-pmcancel]")){pMove=null;renderPhone();return}
   if(e.target.closest("[data-pschem]")){openSchematic();return}
+  const po=e.target.closest("[data-pord]");if(po){if(!po.disabled)moveInBlock(po.dataset.pocode,+po.dataset.pord);return}
   const mv=e.target.closest("[data-pmove]");if(mv){pMove=pMove===mv.dataset.pmove?null:mv.dataset.pmove;renderPhone();const m=document.querySelector(".pmvbar");if(m)m.scrollIntoView({behavior:"smooth",block:"start"});return}
   const b=e.target.closest("[data-ploc]");if(b&&pMove){const l=b.dataset.ploc,code=pMove,to=l==="_"?"":l,k=cards.find(c=>c.code===code),from=k?k.loc:"";pMove=null;place(code,to);pSel=k&&k.loc===to?l:(from||"_");renderPhone();return} // a refused move stays on the machine's own block
   if(b){const l=b.dataset.ploc;pSel=pSel===l?null:l;renderPhone();const t=document.querySelector(".plt");if(t)t.scrollIntoView({behavior:"smooth",block:"start"});return}
@@ -896,14 +904,43 @@ searchEl.addEventListener("keydown",e=>{if(e.key==="Enter"){const f=applySearch(
 let pending=[];
 const saveBtn=document.getElementById("savebtn");
 let saving=false; // review 14 Dec: no second Save while one is running
-function updSave(){saveBtn.disabled=!pending.length||saving;saveBtn.textContent=pending.length?`Save ${pending.length} change${pending.length>1?"s":""}`:"Saved";}
+function updSave(){const n=pending.length+ORD_PENDING.size;saveBtn.disabled=!n||saving;saveBtn.textContent=n?`Save ${n} change${n>1?"s":""}`:"Saved";}
 function queueMove(k){pending=pending.filter(p=>p.code!==k.code);pending.push({code:k.code,loc:k.loc,stored:k.stored||""});updSave();setSync("Not saved yet",1);}
-function reapplyPending(){for(const p of pending){const k=cards.find(c=>c.code===p.code);if(k){k.loc=p.loc;if(p.stored)k.stored=p.stored;else delete k.stored;}}save();render();}
-saveBtn.onclick=()=>{if(pending.length)saveAll();};
-window.addEventListener("beforeunload",e=>{if(pending.length){e.preventDefault();e.returnValue="";}});
+function reapplyPending(){for(const p of pending){const k=cards.find(c=>c.code===p.code);if(k){k.loc=p.loc;if(p.stored)k.stored=p.stored;else delete k.stored;}}
+  for(const [loc,codes] of ORD_PENDING)orderBlock(loc,codes);save();render();}
+saveBtn.onclick=()=>{if(pending.length||ORD_PENDING.size)saveAll();};
+window.addEventListener("beforeunload",e=>{if(pending.length||ORD_PENDING.size){e.preventDefault();e.returnValue="";}});
 document.getElementById("refbtn").onclick=()=>refreshNow();
-document.getElementById("reset").onclick=()=>{pending=[];updSave();selected=null;save();render();refreshNow();}; // review bug 17: drop unsaved moves and read the sheet again (no 27 Nov copy)
+document.getElementById("reset").onclick=()=>{pending=[];ORD_PENDING.clear();updSave();selected=null;save();render();refreshNow();}; // review bug 17: drop unsaved moves and read the sheet again (no 27 Nov copy)
 
+
+// ---- Owner 20 Dec 2026: order of the machines inside a block ("swap button ... up and down"). The order is the line order of
+// the block's cell in the "Floor Map" tab (one code per line), so no new column is needed. Editor: ▲ ▼ wait for Save like a move.
+// View page (cannot write to the sheet): the order is kept on this phone, until the sheet's order of that block changes.
+const ORD_PENDING=new Map(); // editor: loc -> codes in the new order, waiting for Save
+let SHEET_ORD={}; // loc -> card codes in the sheet's order at the last read
+const ORD_KEY="fmOrd1";let ORD_LOCAL={};try{ORD_LOCAL=JSON.parse(localStorage.getItem(ORD_KEY)||"{}")||{}}catch(e){ORD_LOCAL={}}
+const storeOrd=()=>{try{localStorage.setItem(ORD_KEY,JSON.stringify(ORD_LOCAL))}catch(e){}};
+const blockCodes=loc=>cards.filter(k=>k.loc===loc).map(k=>k.code);
+function orderBlock(loc,codes){ // put the cards of loc in this order; they keep their places in the cards array
+  const ks=cards.filter(k=>k.loc===loc),slots=ks.map(k=>cards.indexOf(k)),rank=c=>{const i=codes.indexOf(c);return i<0?1e9:i};
+  const sorted=ks.slice().sort((a,b)=>rank(a.code)-rank(b.code));slots.forEach((ix,n)=>{cards[ix]=sorted[n]});
+}
+function applyLocalOrder(){ // view page: a phone's own order wins while the sheet's order of that block is the one it started from
+  let ch=false;
+  for(const loc of Object.keys(ORD_LOCAL)){const o=ORD_LOCAL[loc]||{},now=SHEET_ORD[loc]||[];
+    if(String(o.base)===String(now)&&now.length>1)orderBlock(loc,o.ord||[]);else{delete ORD_LOCAL[loc];ch=true}}
+  if(ch)storeOrd();
+}
+function moveInBlock(code,dir){
+  const k=cards.find(c=>c.code===code);if(!k||!k.loc||!validLoc(k.loc))return;
+  const list=vis().filter(c=>c.loc===k.loc),o=list[list.indexOf(k)+dir];if(!o)return;
+  const a=cards.indexOf(k),b=cards.indexOf(o);cards[a]=o;cards[b]=k;save();
+  const codes=blockCodes(k.loc);
+  if(VIEW){if(String(codes)===String(SHEET_ORD[k.loc]||[]))delete ORD_LOCAL[k.loc];else ORD_LOCAL[k.loc]={base:SHEET_ORD[k.loc]||[],ord:codes};storeOrd()}
+  else{ORD_PENDING.set(k.loc,codes);updSave();setSync("Not saved yet",1)}
+  render();
+}
 
 // Review 14 Dec 2026: a code in the sheet matches a card by its own code first, else by its work order or stock code,
 // so typing R-S-002 or 26052LMC in the tab moves the existing card instead of making a second one.
@@ -917,6 +954,13 @@ function placeFound(found){
   for(const [up,[code,loc]] of found)if(!OUT.has(up)&&!known.has(up)){cards.push({code,loc,type:typeOf(code),a:null,e:null,d:null,wo:"",due:"",arr:"",size:"",stock:""});known.add(up)}
   SHEET_CODES=new Set(found.keys());
   pruneCards();
+  // Owner 20 Dec 2026: machines in a block follow the line order of the cell (the found map keeps the sheet's order)
+  const pos=new Map();let n=0;for(const up of found.keys())pos.set(up,n++);
+  const at=new Map(cards.map((k,i)=>{const ids=[k.code,k.wo,k.stock].filter(Boolean).map(x=>String(x).toUpperCase());
+    const p=ids.filter(x=>pos.has(x)&&found.get(x)[1]===k.loc).map(x=>pos.get(x));return [k,p.length?Math.min(...p):1e9+i]}));
+  cards.sort((a,b)=>at.get(a)-at.get(b));
+  SHEET_ORD={};for(const k of cards)if(k.loc&&validLoc(k.loc))(SHEET_ORD[k.loc]=SHEET_ORD[k.loc]||[]).push(k.code);
+  if(VIEW)applyLocalOrder();
 }
 // Review 14 Dec 2026: a card that is neither in the tab nor a WIP machine in the live data is an old copy: removed
 // (only once both the tab and the live data have been read; a move not saved yet is kept).
@@ -1185,7 +1229,7 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="0b7ff9690c";
+const FM_BUILD="fa2586ce59";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
