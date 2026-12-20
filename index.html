@@ -88,6 +88,7 @@ h1{font-family:var(--display);font-weight:700;font-size:1.8rem;margin:0;letter-s
 .panel{background:var(--floor);border:1px solid var(--line);border-radius:10px;padding:14px;box-shadow:0 4px 18px rgba(0,0,0,.04)}
 .panel h2{font-family:var(--display);font-size:1.1rem;margin:0 0 6px}
 .tray{display:flex;flex-direction:column;gap:6px;min-height:50px;border-radius:8px}
+.utray{display:flex;flex-direction:column;gap:6px;border-radius:8px}
 .tray.over,.tray.can{outline:2px dashed var(--sel)}
 dl{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;margin:0;font-size:.8rem}
 dt{color:var(--muted)} dd{margin:0}
@@ -342,6 +343,7 @@ h1{background:linear-gradient(90deg,#fff,#a5b4fc);-webkit-background-clip:text;c
   <div class="side">
     <div class="panel"><h2>Card details</h2><div id="detail" class="note">Tap a card to see its details.</div></div>
     <div class="panel"><h2>Not placed <span class="note" id="cnt"></span></h2><div class="tray" id="tray" data-loc=""></div></div>
+    <div class="panel"><h2>Upcoming <span class="note" id="upcnt"></span></h2><div class="utray" id="utray"></div><span class="note" id="upempty">Machines not in the factory yet (State Not Delivered) with work already done.</span></div>
     <div class="panel legend">
       <span style="--c:var(--router)">Router</span><span style="--c:var(--fiber)">Fiber</span><span style="--c:var(--co2)">CO2</span><span style="--c:var(--marker)">Marker</span><span style="--c:var(--buffer)">Buffer (column 11, lanes A and B)</span><span style="--c:var(--plain)">Hot Press / other</span>
       <span class="lg-op on">Operation started</span><span class="lg-op done">Operation done</span><span class="lg-warn">Breaks an owner rule</span>
@@ -358,10 +360,10 @@ h1{background:linear-gradient(90deg,#fff,#a5b4fc);-webkit-background-clip:text;c
 // Same rules as the server's fmLive_ (scripts/TabGroups.gs), so the claude.ai editor no longer shows the 27 Nov copy.
 // Pure functions: they take sheet values (rows of text, as the Sheets connector gives them) and return plain objects.
 const FM_WO=[
-  {tab:"Router - Work Order",type:"R",code:3,stock:0,due:4,arr:5,a:7,e:18,d:25,offer:32},
-  {tab:"CO2 - Work Order",type:"C",stock:3,code:4,due:5,arr:6,a:8,e:15,d:22,offer:29},
-  {tab:"Marker - Work Order",type:"M",stock:3,code:4,due:5,arr:6,a:8,e:14,d:21,offer:27},
-  {tab:"Hot Press - Work Order",type:"H",code:3,stock:0,due:4,arr:0,state:6,a:0,e:7,d:0,offer:14}
+  {tab:"Router - Work Order",type:"R",code:3,stock:0,due:4,arr:5,state:6,pct:1,a:7,e:18,d:25,offer:32},
+  {tab:"CO2 - Work Order",type:"C",stock:3,code:4,due:5,arr:6,state:7,pct:1,a:8,e:15,d:22,offer:29},
+  {tab:"Marker - Work Order",type:"M",stock:3,code:4,due:5,arr:6,state:7,pct:1,a:8,e:14,d:21,offer:27},
+  {tab:"Hot Press - Work Order",type:"H",code:3,stock:0,due:4,arr:0,state:6,pct:1,a:0,e:7,d:0,offer:14}
 ];
 const FM_WO_RANGE=t=>`'${t.tab}'!A1:AF2000`;
 function fmPct(v){
@@ -399,6 +401,9 @@ function fmLiveFrom(tabs,exit,ship){ // tabs = {tabName: values from A1}; return
       if(/(?:^|\n)\s*WIP\s*\d*\s*(?=\n|$)/i.test(b))rec.wip=true;
       const gone=exit[code.toUpperCase()];if(gone){rec.out=gone;rec.wip=false}
       const dc=/(?:^|\n)\s*(D\d{6,7})\s*(?=\n|$)/.exec(b);if(dc&&!rec.out){rec.out=dc[1];rec.wip=false}
+      // Owner 20 Dec 2026: Upcoming = State "Not Delivered" (not in the factory yet), some work done (column A % above 0), not shipped
+      const pc=t.pct?fmPct(r[t.pct-1]):null;
+      rec.up=!rec.out&&!/DELIVERED/i.test(String(due))&&/not\s*deliv/i.test(state)&&(pc||0)>0;
       const of=t.offer?String(r[t.offer-1]??"").trim():"";if(/^https:\/\/drive\.google\.com\//.test(of))rec.offer=of;
       const sp=ship[code.toUpperCase()];if(sp)rec.ship=sp;
       const keys=[code.toUpperCase()];
@@ -574,7 +579,11 @@ const isoDay=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+S
 const fmt=s=>dOf(s).toLocaleDateString("en-GB",{day:"numeric",month:"short"});
 // Owner 1 Dec: machine duration on the card = days since arrival (today - Arrival date of the Work Order)
 const techOpen=new Set(); // cards whose technician list is open (owner 1 Dec: names behind a button)
-const inFactory=k=>k.arr?Math.max(0,Math.round((today-dOf(k.arr))/864e5)):null;
+// Owner 20 Dec 2026: Upcoming = not placed and not in the factory yet (State "Not Delivered") with some work done (k.up from the live data).
+// Not a saved place: it leaves Not placed by itself and comes back to Not placed once the State says Deliverd.
+const isUp=k=>!k.loc&&!!k.up;
+const whereName=k=>k.loc?locName(k.loc):k.up?"Upcoming":"Not placed";
+const inFactory=k=>k.up?null:k.arr?Math.max(0,Math.round((today-dOf(k.arr))/864e5)):null;
 const stage=k=>k.a==null?"No data":k.d>0?"Delivery":k.e>0?"Electricity":k.a>0?"Assembly":"Not started";
 // ---- Phase 2 (16 Dec 2026): the 5 operations on every card. Owner 16 Dec: they happen in the machine's own place on the map.
 // From the saved copy of the Floor Map Data tab (start / finish / done of each stage, rebuilt every 4 hours).
@@ -675,13 +684,13 @@ function renderFtype(){const g=document.getElementById("ftype");if(!g)return;con
 function render(){
   today=new Date(new Date().toDateString());
   document.querySelectorAll(".cell .cards").forEach(c=>c.innerHTML="");
-  tray.innerHTML="";let free=0,dl=0;
+  tray.innerHTML="";let free=0,dl=0,upn=0;const utray=document.getElementById("utray");if(utray)utray.innerHTML="";
   BREAKS=ruleBreaks();
   cards.forEach(k=>{
     if(ftype&&k.type!==ftype)return;                   // owner 18 Dec: type filter
     if(k.loc==="DL"){dl++;if(!showDL)return}
     const box=k.loc&&document.querySelector(`.cell[data-loc="${k.loc}"] .cards`);
-    if(box)box.appendChild(cardEl(k));else{k.loc="";tray.appendChild(cardEl(k));free++}
+    if(box)box.appendChild(cardEl(k));else{k.loc="";if(k.up&&utray){utray.appendChild(cardEl(k));upn++}else{tray.appendChild(cardEl(k));free++}}
   });
   const m=document.querySelector('.cell[data-loc="C11"]');if(m){m.classList.add("nine");const box=m.querySelector(".cards");for(let i=box.children.length;i<9;i++){const p=document.createElement("div");p.className="slot";box.appendChild(p)}}
   document.querySelectorAll(".cell").forEach(c=>{const n=c.querySelectorAll(".card").length;c.classList.toggle("has",n>0);c.classList.toggle("dense",n>6&&!c.classList.contains("nine"));c.classList.toggle("can",!!selected)});
@@ -697,6 +706,7 @@ function render(){
   document.getElementById("dlcnt").textContent=dl?`(${dl})`:"";document.getElementById("dlempty").hidden=showDL&&dl>0;
   const dsb=document.getElementById("dlshow");dsb.hidden=!dl;dsb.textContent=showDL?"Hide":"Show";
   document.getElementById("cnt").textContent=`(${free})`;
+  {const uc=document.getElementById("upcnt");if(uc)uc.textContent=`(${upn})`;const ue=document.getElementById("upempty");if(ue)ue.hidden=upn>0}
   document.querySelectorAll(".cell").forEach(c=>c.classList.toggle("warn",BREAKS.some(b=>b.loc===c.dataset.loc)));
   renderFtype();
   renderTotals();
@@ -707,10 +717,10 @@ function render(){
 let BREAKS=[];
 // Phase 2: floor totals (one line above the map): machines on the floor, in each area, in each operation, late, rule breaks
 function renderTotals(){const el=document.getElementById("totals");if(!el)return;
-  const cs=vis().filter(k=>k.loc!=="DL"),lane=cs.filter(k=>/^[ABC]\d/.test(k.loc||"")).length,np=cs.filter(k=>!k.loc).length,late=cs.filter(k=>lateDays(k)>0).length;
+  const cs=vis().filter(k=>k.loc!=="DL"),lane=cs.filter(k=>/^[ABC]\d/.test(k.loc||"")).length,np=cs.filter(k=>!k.loc&&!k.up).length,upn=cs.filter(isUp).length,late=cs.filter(k=>lateDays(k)>0).length;
   const ops={};cs.forEach(k=>{const o=opNow(k);if(o)ops[o]=(ops[o]||0)+1});
   const chip=(t,n,cls,id)=>`<span class="tot${cls?" "+cls:""}"${id?` id="${id}" role="button" tabindex="0"`:""}><b>${n}</b> ${t}</span>`;
-  el.innerHTML=chip("on the floor",cs.length)+chip("in the lanes",lane)+chip("not placed",np)+(late?chip("late",late,"bad"):"")
+  el.innerHTML=chip("on the floor",cs.length)+chip("in the lanes",lane)+chip("not placed",np)+(upn?chip("upcoming",upn):"")+(late?chip("late",late,"bad"):"")
     +OPS.map(o=>ops[o]?chip(o,ops[o],"topn"):"").join("")+(ops["All operations done"]?chip("all operations done",ops["All operations done"],"topn"):"")
     +(BREAKS.length?chip(BREAKS.length===1?"rule break":"rule breaks",BREAKS.length,"bad","breakbtn"):"");
   const b=document.getElementById("breakbtn");if(b)b.onclick=b.onkeydown=e=>{if(e.type==="keydown"&&e.key!=="Enter")return;openBreaks()}}
@@ -766,7 +776,7 @@ function kpiNumbers(){
   const st=OPS.map(n=>{const ds=[];if(DSNAP)for(const d of new Set(DSNAP.m.values())){const x=(d.stages||[]).find(y=>y.stage===n);if(!x)continue;
       let v=typeof x.days==="number"?x.days:(x.start&&x.finish?Math.round((dOf(x.finish)-dOf(x.start))/864e5):null);if(v!=null&&v>=0)ds.push(v)}
     return[n,ds.length,median(ds),cs.filter(k=>opNow(k)===n).length]});
-  return{n:cs.length,ag,noArr,late,soon,st,np:cs.filter(k=>!k.loc).length,started:cs.filter(k=>!k.loc&&(k.a||0)>0)};
+  return{n:cs.length,ag,noArr,late,soon,st,np:cs.filter(k=>!k.loc&&!k.up).length,started:cs.filter(k=>!k.loc&&!k.up&&(k.a||0)>0)};
 }
 function kpiDaily(x){ // a copy of today's numbers kept on this device (60 days), to compare with the day before
   const key="fmKpiDays1",day=isoDay(today);let h={};try{h=JSON.parse(localStorage.getItem(key)||"{}")}catch(e){}
@@ -777,7 +787,7 @@ async function openKpis(){
   mOpenFor="#kpi";document.getElementById("mtitle").textContent="KPIs & alerts";document.getElementById("msub").textContent="As of "+fmt(isoDay(today));
   const x=kpiNumbers(),prev=kpiDaily(x),mb=document.getElementById("mbody");
   const ch=(now,was)=>prev&&was!=null&&now!==was?` <span class="note">(${now>was?"+":""}${now-was} since ${esc(fmt(prev[0]))})</span>`:"";
-  const row=k=>`<button type="button" class="lrow" data-lcode="${esc(k.code)}"><b>${esc(k.code)}</b><span class="r">${k.due?"due "+esc(fmt(k.due)):""}${lateDays(k)?` · <span class="bad">${lateDays(k)} d late</span>`:""}</span><small>${esc(TYPES[k.type][0])} · ${esc(stage(k))}${opNow(k)?" · "+esc(opNow(k)):""} · ${k.loc?esc(locName(k.loc)):"Not placed"}</small></button>`;
+  const row=k=>`<button type="button" class="lrow" data-lcode="${esc(k.code)}"><b>${esc(k.code)}</b><span class="r">${k.due?"due "+esc(fmt(k.due)):""}${lateDays(k)?` · <span class="bad">${lateDays(k)} d late</span>`:""}</span><small>${esc(TYPES[k.type][0])} · ${esc(stage(k))}${opNow(k)?" · "+esc(opNow(k)):""} · ${esc(whereName(k))}</small></button>`;
   const al=[];
   if(x.late.length)al.push(`${x.late.length} machine${x.late.length>1?"s are":" is"} past the due date`);
   if(x.soon.length)al.push(`${x.soon.length} due in the next 7 days and not at Delivery 100%`);
@@ -805,7 +815,7 @@ function showDetail(){
   d.innerHTML=`<dl><dt>Code</dt><dd>${esc(k.code)}</dd><dt>Type</dt><dd>${TYPES[k.type][0]}</dd>${specs}
   <dt>Stage</dt><dd>${stage(k)}</dd>${opsOf(k)?`<dt>Operations</dt><dd>${opsOf(k).map(x=>`${esc(x.n)}: ${x.state==="done"?"done":x.state==="on"?"started":"not started"}${x.start?" ("+esc(fmt(x.start))+")":""}`).join("<br>")}</dd>`:""}<dt>Assembly</dt><dd>${k.a??"–"}%</dd><dt>Electricity</dt><dd>${k.e??"–"}%</dd><dt>Delivery</dt><dd>${k.d??"–"}%</dd>
   ${k.stock?`<dt>Stock code</dt><dd>${esc(k.stock)}</dd><dt>Head / Shoulders</dt><dd>${k.head?"Yes":"No"} / ${k.shoulders?"Yes":"No"}</dd>`:""}${k.wo?`<dt>Work order code</dt><dd>${esc(k.wo)}</dd>`:""}${typeof trackerNote==="function"?trackerNote(k):""}<dt>Arrival</dt><dd>${k.arr?fmt(k.arr):"Not arrived"}</dd><dt>Due</dt><dd>${k.due?fmt(k.due):nl}</dd><dt>Delayed</dt><dd>${lateDays(k)?lateDays(k)+" days":"On time"}</dd>${k.stored?`<dt>Stored</dt><dd>${fmt(k.stored)}</dd>`:""}<dt>Days in factory</dt><dd>${inFactory(k)??"–"}</dd><dt>Technicians</dt><dd>${k.techs&&k.techs.length?k.techs.map(t=>esc(t[0])+": "+t[1]+" d").join("<br>"):nl}</dd>
-  ${k.ship?`<dt>Delivery</dt><dd>${shipTxt(k)}</dd>`:""}${offerUrl(k)?`<dt>Technical offer</dt><dd><a href="${esc(offerUrl(k))}" target="_blank" rel="noopener">Open offer ↗</a></dd>`:""}<dt>Location</dt><dd>${k.loc==="S"?"Storage":k.loc==="R"?"Retouch":k.loc==="P"?"Pre-Assembly work center":k.loc==="HP"?"Hot Press area":k.loc==="DL"?"Delivered (hidden from the map)":k.loc||"Not placed"}</dd></dl>
+  ${k.ship?`<dt>Delivery</dt><dd>${shipTxt(k)}</dd>`:""}${offerUrl(k)?`<dt>Technical offer</dt><dd><a href="${esc(offerUrl(k))}" target="_blank" rel="noopener">Open offer ↗</a></dd>`:""}<dt>Location</dt><dd>${k.loc==="S"?"Storage":k.loc==="R"?"Retouch":k.loc==="P"?"Pre-Assembly work center":k.loc==="HP"?"Hot Press area":k.loc==="DL"?"Delivered (hidden from the map)":k.loc||(k.up?"Upcoming (not in the factory yet)":"Not placed")}</dd></dl>
   <p><button type="button" id="mdetails">Machine details</button>${k.loc?' <button type="button" id="unplace">Move to Not placed</button>':""}</p><p class="note editnote">Tap a column cell to move it there.</p>`;
   const u=document.getElementById("unplace");if(u)u.onclick=()=>place(k.code,"");
   document.getElementById("mdetails").onclick=()=>openDetails(k.code);
@@ -845,16 +855,16 @@ const searchEl=document.getElementById("search");
 const PHONE_ON=true; // owner approves the phone design before it goes live
 let pSel=null; // selected block / area; null = late machines
 let pMove=null; // editor on a phone: code of the machine being moved
-const PAREAS=[["P","Pre-Assembly"],["S","Storage"],["R","Retouch"],["HP","Hot Press"],["_","Not placed"],["DL","Delivered"]];
-const locName=l=>({P:"Pre-Assembly",S:"Storage",R:"Retouch",HP:"Hot Press",DL:"Delivered","":"Not placed"})[l]??l;
+const PAREAS=[["P","Pre-Assembly"],["S","Storage"],["R","Retouch"],["U","Upcoming"],["HP","Hot Press"],["_","Not placed"],["DL","Delivered"]];
+const locName=l=>({P:"Pre-Assembly",S:"Storage",R:"Retouch",HP:"Hot Press",DL:"Delivered",U:"Upcoming","":"Not placed"})[l]??l;
 function renderPhone(){
   const ph=document.getElementById("phone");if(!ph)return;
   const on=PHONE_ON&&matchMedia("(max-width:700px)").matches;ph.hidden=!on;document.body.classList.toggle("phone",on);if(!on)return;
   const cs=vis().filter(k=>k.loc!=="DL"); // delivered machines are off the map; owner 18 Dec: type filter
-  const at=l=>vis().filter(k=>k.loc===(l==="_"?"":l)), lateN=cs.filter(k=>lateDays(k)>0).length;
+  const at=l=>l==="U"?vis().filter(isUp):vis().filter(k=>k.loc===(l==="_"?"":l)&&!(l==="_"&&k.up)), lateN=cs.filter(k=>lateDays(k)>0).length;
   if(pMove&&!cards.some(k=>k.code===pMove))pMove=null;
   let h=pMove?`<div class="pmvbar">Moving <b>${esc(pMove)}</b>: tap a block or area<button type="button" data-pmcancel>Cancel</button></div>`:"";
-  if(!(document.getElementById("totals")||{}).innerHTML)h+=`<div class="psum"><span>${cs.length} machines</span>${lateN?`<span class="bad">${lateN} late</span>`:""}<span>${cs.filter(k=>!k.loc).length} not placed</span></div>`;
+  if(!(document.getElementById("totals")||{}).innerHTML)h+=`<div class="psum"><span>${cs.length} machines</span>${lateN?`<span class="bad">${lateN} late</span>`:""}<span>${cs.filter(k=>!k.loc&&!k.up).length} not placed</span>${cs.some(isUp)?`<span>${cs.filter(isUp).length} upcoming</span>`:""}</div>`;
   h+='<div class="pm'+(pMove?" moving":"")+'"><div></div><div class="ph">C</div><div class="ph">B</div><div class="ph">A</div>';
   COLS.forEach(c=>{h+=`<div class="pn">${c}</div>`;["C","B","A"].forEach(l=>{const loc=l+c;if(!validLoc(loc)){h+="<div></div>";return}
     const ks=at(loc),zc=zone(l,c)[1];
@@ -871,7 +881,7 @@ function renderPhone(){
   h+=list.length?list.map((k,i)=>{const [tn,tc]=TYPES[k.type],ld=lateDays(k),mb=v=>`<i><s style="width:${v||0}%"></s></i>`;
     const ord=ordOn?`<span class="pord"><button type="button" class="pup" data-pord="-1" data-pocode="${esc(k.code)}" aria-label="Move ${esc(k.code)} up"${i?"":" disabled"}>▲</button><button type="button" class="pdn" data-pord="1" data-pocode="${esc(k.code)}" aria-label="Move ${esc(k.code)} down"${i<list.length-1?"":" disabled"}>▼</button></span>`:"";
     return (VIEW&&!ordOn?"":'<div class="prw">')+ord+`<button type="button" class="pr" data-pcode="${esc(k.code)}" style="--cc:var(${tc})">${PHOTO[k.type]?`<img src="${PHOTO[k.type]}" alt="" loading="lazy" onerror="this.remove()">`:`<span class="pi">${tn}</span>`}
-      <span class="pt"><span class="pc">${titleHtml(k)}<small>${k.loc?esc(locName(k.loc)):"Not placed"}</small></span>${specsHtml(specsOf(k))}
+      <span class="pt"><span class="pc">${titleHtml(k)}<small>${esc(whereName(k))}</small></span>${specsHtml(specsOf(k))}
       <span class="ps" style="display:block">${stage(k)}${opNow(k)?` · <span class="opnow">${esc(opNow(k))}</span>`:""}${k.due?" · Due "+fmt(k.due):""}${ld?` · <em>${ld}d late</em>`:""}</span>${shipTxt(k)?`<span class="ps pship" style="display:block">${shipTxt(k)}</span>`:""}
       <span class="pbar">${mb(k.a)}${mb(k.e)}${mb(k.d)}</span>${opsHtml(k)}${BREAKS.some(b=>b.codes.includes(k.code))?`<span class="ps pwarn" style="display:block">${esc(BREAKS.find(b=>b.codes.includes(k.code)).msg)}</span>`:""}</span></button>`+(VIEW?(ordOn?"</div>":""):`<button type="button" class="pmv${pMove===k.code?" on":""}" data-pmove="${esc(k.code)}">${pMove===k.code?"Moving":"Move"}</button></div>`)}).join(""):`<div class="pempty">No machines here.</div>`;
   ph.innerHTML=h+"</div>";
@@ -881,7 +891,8 @@ document.addEventListener("click",e=>{
   if(e.target.closest("[data-pschem]")){openSchematic();return}
   const po=e.target.closest("[data-pord]");if(po){if(!po.disabled)moveInBlock(po.dataset.pocode,+po.dataset.pord);return}
   const mv=e.target.closest("[data-pmove]");if(mv){pMove=pMove===mv.dataset.pmove?null:mv.dataset.pmove;renderPhone();const m=document.querySelector(".pmvbar");if(m)m.scrollIntoView({behavior:"smooth",block:"start"});return}
-  const b=e.target.closest("[data-ploc]");if(b&&pMove){const l=b.dataset.ploc,code=pMove,to=l==="_"?"":l,k=cards.find(c=>c.code===code),from=k?k.loc:"";pMove=null;place(code,to);pSel=k&&k.loc===to?l:(from||"_");renderPhone();return} // a refused move stays on the machine's own block
+  const b=e.target.closest("[data-ploc]");if(b&&pMove&&b.dataset.ploc==="U")return; // Upcoming comes from the sheet's State column, not a place to move to
+  if(b&&pMove){const l=b.dataset.ploc,code=pMove,to=l==="_"?"":l,k=cards.find(c=>c.code===code),from=k?k.loc:"";pMove=null;place(code,to);pSel=k&&k.loc===to?l:(from||"_");renderPhone();return} // a refused move stays on the machine's own block
   if(b){const l=b.dataset.ploc;pSel=pSel===l?null:l;renderPhone();const t=document.querySelector(".plt");if(t)t.scrollIntoView({behavior:"smooth",block:"start"});return}
   const r=e.target.closest("[data-pcode]");if(r)openDetails(r.dataset.pcode);
 });
@@ -984,16 +995,16 @@ function applyLive(live,techs){
   live=live||{};
   // owner 1 Dec: every WIP machine of the Work Order tabs is on the page; one that is missing is added under Not placed
   const have=new Set();cards.forEach(k=>[k.code,k.wo,k.stock].forEach(x=>{if(x)have.add(String(x).toUpperCase())}));
-  if(Object.keys(live).length){LIVE_WIP=new Set();for(const r of Object.values(live))if(r&&r.wip)[r.wo,r.stock].forEach(x=>{if(x)LIVE_WIP.add(String(x).toUpperCase())})}
+  if(Object.keys(live).length){LIVE_WIP=new Set();for(const r of Object.values(live))if(r&&(r.wip||r.up))[r.wo,r.stock].forEach(x=>{if(x)LIVE_WIP.add(String(x).toUpperCase())})}
   for(const r of new Set(Object.values(live))){
-    if(!r||!r.wip)continue;
+    if(!r||!(r.wip||r.up))continue; // owner 20 Dec 2026: Upcoming machines (not in the factory yet, work started) are on the page too
     const show=(r.type==="C"||r.type==="M")&&r.stock?r.stock:r.wo;
     if([r.wo,r.stock,show].some(x=>x&&have.has(String(x).toUpperCase())))continue;
     cards.push({code:show,loc:"",type:typeOf(show)==="O"?r.type||"O":typeOf(show),a:r.a,e:r.e,d:r.d,wo:r.wo,due:r.due,arr:r.arr,size:/^L1610/.test(show)?"1610":/^L1390/.test(show)?"1390":"",stock:""});
     [r.wo,r.stock,show].forEach(x=>{if(x)have.add(String(x).toUpperCase())});ch=true;
   }
   for(const k of cards){const r=live[String(k.code).toUpperCase()]||(k.wo&&live[String(k.wo).toUpperCase()]);if(!r)continue;
-    for(const f of ["a","e","d","arr","due","offer"])if(r[f]!==undefined&&k[f]!==r[f]){k[f]=r[f];ch=true}
+    for(const f of ["a","e","d","arr","due","offer","up"])if(r[f]!==undefined&&k[f]!==r[f]){k[f]=r[f];ch=true}
     if(r.wo&&!k.wo){k.wo=r.wo;ch=true}
     const s=r.ship||null;if(JSON.stringify(s)!==JSON.stringify(k.ship||null)){if(s)k.ship=s;else delete k.ship;ch=true}}
   const n=document.getElementById("livenote");if(n)n.textContent="A / E / D % and dates live from the Work Order tabs."+(OUT.size?" Machines with an exit date in the delivery file are hidden.":"");
@@ -1229,7 +1240,7 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="fa2586ce59";
+const FM_BUILD="dbc1727c7f";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
