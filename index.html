@@ -103,6 +103,11 @@ body.view .card{cursor:pointer}
 button:focus-visible,.card:focus-visible,.cell:focus-visible{outline:2px solid var(--sel);outline-offset:1px}
 @media (prefers-reduced-motion:reduce){.card{transition:none}}
 .card .info{flex:none;width:18px;height:18px;padding:0;border-radius:50%;font:600 .62rem/16px var(--mono);text-align:center;color:var(--cc);border-color:color-mix(in srgb,var(--cc) 35%,transparent);background:transparent}
+/* owner 20 Dec 2026: ▲ ▼ order buttons on the cards of a block with 2+ machines (hidden in the small C11 and crowded slots) */
+.card .ord{flex:none;display:flex;gap:3px}
+.card .ord button{width:22px;height:20px;padding:0;border-radius:6px;font-size:.6rem;line-height:18px;color:var(--cc);border-color:color-mix(in srgb,var(--cc) 35%,transparent);background:transparent;cursor:pointer}
+.card .ord button:disabled{opacity:.25;cursor:default}
+.nine .card .ord,.dense .card .ord,body.phone .card .ord{display:none}
 .card .info:hover{background:color-mix(in srgb,var(--cc) 12%,transparent)}
 .lrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:left;padding:8px 10px;margin:6px 0;border-radius:10px}
 .lrow b{font-size:.95rem}.lrow .r{text-align:right;white-space:nowrap}.lrow .bad{color:#e5484d;font-weight:600}.lrow small{grid-column:1/-1;color:var(--muted)}
@@ -663,7 +668,10 @@ function cardEl(k){
   const e=document.createElement("div");e.className="card"+(selected===k.code?" sel":"");e.tabIndex=0;e.draggable=!VIEW;
   e.dataset.code=k.code;e.style.setProperty("--cc",`var(${tc})`);
   const bar=(l,v)=>`<div><span>${l} </span>${v==null?"–":v+"%"}<i><s style="width:${v||0}%"></s></i></div>`;
-  e.innerHTML=`${PHOTO[k.type]?`<img class="pic" src="${PHOTO[k.type]}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:""}<div class="row"><span class="code">${titleHtml(k)}</span><span class="type">${tn}${k.size?" "+esc(k.size):""}</span><button type="button" class="info" data-info="${esc(k.code)}" title="Machine details" aria-label="Machine details">i</button></div>${specsHtml(specsOf(k))}
+  // Owner 20 Dec 2026 ("swapping isn't appear on my laptop"): the same ▲ ▼ on the cards of a block with 2+ machines in the wide layout
+  const sib=k.loc&&validLoc(k.loc)?vis().filter(c=>c.loc===k.loc):[],si=sib.indexOf(k);
+  const ord=sib.length>1?`<span class="ord"><button type="button" data-pord="-1" data-pocode="${esc(k.code)}" title="Move up in ${esc(k.loc)}" aria-label="Move ${esc(k.code)} up"${si?"":" disabled"}>▲</button><button type="button" data-pord="1" data-pocode="${esc(k.code)}" title="Move down in ${esc(k.loc)}" aria-label="Move ${esc(k.code)} down"${si<sib.length-1?"":" disabled"}>▼</button></span>`:"";
+  e.innerHTML=`${PHOTO[k.type]?`<img class="pic" src="${PHOTO[k.type]}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:""}<div class="row"><span class="code">${titleHtml(k)}</span><span class="type">${tn}${k.size?" "+esc(k.size):""}</span>${ord}<button type="button" class="info" data-info="${esc(k.code)}" title="Machine details" aria-label="Machine details">i</button></div>${specsHtml(specsOf(k))}
    <div class="stage"><b>${stage(k)}</b>${opNow(k)?` · <span class="opnow">${esc(opNow(k))}</span>`:""}</div>${!k.loc&&k.was?`<div class="stage wasnote">Was in ${esc(locName(k.was.loc))} until ${esc(fmt(k.was.day))}</div>`:""}<div class="stage">${[k.arr?"Arr "+fmt(k.arr):"",k.due?"Due "+fmt(k.due)+(lateDays(k)?` <span class="late">${lateDays(k)}d late</span>`:""):"",inFactory(k)!=null?inFactory(k)+" d in factory":""].filter(x=>x).join(" · ")}</div>${k.techs&&k.techs.length?`<div class="techrow"><button type="button" class="techbtn" data-tech="${esc(k.code)}">Tech (${k.techs.length})</button></div>${techOpen.has(k.code)?`<div class="stage tech">${k.techs.map(t=>`<div><b>${esc(t[1])}d</b> ${esc(t[0])}</div>`).join("")}</div>`:""}`:""}${k.loc==="S"?`<div class="stored">Stored ${k.stored?fmt(k.stored):"date unknown"}</div>`:""}${shipTxt(k)?`<div class="ship${shipPast(k)?" past":""}">${shipTxt(k)}</div>`:""}
    <div class="bars">${bar("A",k.a)}${bar("E",k.e)}${bar("D",k.d)}</div>${opsHtml(k)}`;
   if(BREAKS.some(b=>b.codes.includes(k.code)))e.classList.add("warn");
@@ -836,6 +844,7 @@ function place(code,loc){
 }
 
 document.addEventListener("click",e=>{
+  const po=e.target.closest("[data-pord]");if(po){e.stopImmediatePropagation();if(!po.disabled)moveInBlock(po.dataset.pocode,+po.dataset.pord);return} // ▲ ▼ (cards and phone list)
   const ib=e.target.closest(".info");if(ib){e.stopPropagation();openDetails(ib.dataset.info);return}
   const tb=e.target.closest(".techbtn");if(tb){e.stopPropagation();const c=tb.dataset.tech;techOpen.has(c)?techOpen.delete(c):techOpen.add(c);render();return}
   if(e.target.closest("#mdlg"))return;
@@ -889,7 +898,6 @@ function renderPhone(){
 document.addEventListener("click",e=>{
   if(e.target.closest("[data-pmcancel]")){pMove=null;renderPhone();return}
   if(e.target.closest("[data-pschem]")){openSchematic();return}
-  const po=e.target.closest("[data-pord]");if(po){if(!po.disabled)moveInBlock(po.dataset.pocode,+po.dataset.pord);return}
   const mv=e.target.closest("[data-pmove]");if(mv){pMove=pMove===mv.dataset.pmove?null:mv.dataset.pmove;renderPhone();const m=document.querySelector(".pmvbar");if(m)m.scrollIntoView({behavior:"smooth",block:"start"});return}
   const b=e.target.closest("[data-ploc]");if(b&&pMove&&b.dataset.ploc==="U")return; // Upcoming comes from the sheet's State column, not a place to move to
   if(b&&pMove){const l=b.dataset.ploc,code=pMove,to=l==="_"?"":l,k=cards.find(c=>c.code===code),from=k?k.loc:"";pMove=null;place(code,to);pSel=k&&k.loc===to?l:(from||"_");renderPhone();return} // a refused move stays on the machine's own block
@@ -1240,7 +1248,7 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="dbc1727c7f";
+const FM_BUILD="2aebe6941d";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
