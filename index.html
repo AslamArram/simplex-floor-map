@@ -334,6 +334,12 @@ h1{background:linear-gradient(90deg,#fff,#a5b4fc);-webkit-background-clip:text;c
 .ftype button.on{background:var(--accent);border-color:var(--accent);color:#1a1204}
 .ftype button.on b{opacity:1}
 @media (max-width:700px){.ftype{width:100%}.ftype button{flex:1 1 0;padding:8px 6px}}
+/* Owner 21 Dec 2026: Late & upcoming search box + technical offer button per row */
+.lsearch{margin:0 0 8px}.lsearch input{width:100%;box-sizing:border-box;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;font:600 1rem var(--mono);letter-spacing:.03em}
+.lwrap{display:flex;gap:6px;align-items:stretch;margin:6px 0}.lwrap>.lrow{flex:1;min-width:0;margin:0}
+.loff{flex:0 0 auto;display:flex;align-items:center;padding:0 10px;border-radius:10px;border:1px solid var(--accent);color:var(--accent);font-weight:700;font-size:.8rem;text-decoration:none;white-space:nowrap}
+.loff.none{border-color:var(--line);color:var(--muted);font-weight:500}
+[hidden]{display:none!important}
 </style>
 <div class="top">
   <h1>Factory B Floor Map</h1>
@@ -1081,15 +1087,18 @@ const snapGet=key=>DSNAP?DSNAP.m.get(String(key||"").trim().toUpperCase())||null
 const snapHist=key=>snapGet(key);
 const snapDet=(tabs,key)=>{const s=snapGet(key);return s&&("det" in s)&&(!s.det||[].concat(tabs).includes(s.det.tab))?{v:s.det}:null};
 // Owner 9 Dec 2026: "Late & upcoming" (same rules as the sheet's Report window > Late & upcoming), list made with the data refresh
-let LATE=null;
+let LATE=null,LATEQ="";
 function lateSet(x){if(!x||!Array.isArray(x.late))return;LATE=x;const b=document.getElementById("latebtn");if(b)b.textContent="Late & upcoming ("+x.late.length+")"}
 const lDays=s=>Math.round((new Date(s+"T00:00")-today)/864e5);
 function lateCard(x){const u=x.code.toUpperCase(),s=(x.stock||"").toUpperCase();return cards.find(c=>[c.code,c.wo,c.stock].some(v=>v&&(v.toUpperCase()===u||(s&&v.toUpperCase()===s))))}
 function lateRow(x,late){const d=lDays(x.due),k=lateCard(x);
   const when=late?`<span class="bad">${-d} d late</span>`:`in ${d} d`;
   const fc=x.arrived?(x.forecast?"forecast "+fmt(x.forecast):""):"not arrived";
-  return `<button type="button" class="lrow" data-lcode="${esc(k?k.code:"")}"><b>${esc(x.code)}${x.stock?` <span class="note">${esc(x.stock)}</span>`:""}</b><span class="r">due ${esc(fmt(x.due))} · ${when}</span>
-    <small>${esc(x.type)} · ${esc(x.now)} (${x.doneN}/${x.total||6}) · ${esc(fc)}${x.verdict?" · "+esc(x.verdict):""}${k&&k.loc?" · on map "+esc(k.loc):""}</small></button>`}
+  // Owner 21 Dec 2026: search by machine code + small technical offer button on each row (opens the offer folder)
+  const of=k?offerUrl(k):"";
+  return `<div class="lwrap" data-lq="${esc([x.code,x.stock,k&&k.code,k&&k.wo].filter(Boolean).join(" ").toUpperCase())}"><button type="button" class="lrow" data-lcode="${esc(k?k.code:"")}"><b>${esc(x.code)}${x.stock?` <span class="note">${esc(x.stock)}</span>`:""}</b><span class="r">due ${esc(fmt(x.due))} · ${when}</span>
+    <small>${esc(x.type)} · ${esc(x.now)} (${x.doneN}/${x.total||6}) · ${esc(fc)}${x.verdict?" · "+esc(x.verdict):""}${k&&k.loc?" · on map "+esc(k.loc):""}</small></button>`+
+    (of?`<a class="loff" href="${esc(of)}" target="_blank" rel="noopener" title="Technical offer of ${esc(x.code)}">Offer ↗</a>`:`<span class="loff none" title="No technical offer found for ${esc(x.code)}">No offer</span>`)+"</div>"}
 // Owner 16 Dec 2026: "Make a categories and make it under the category per month": grouped by machine type, then by due month
 const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 function lateMonth(due){const d=new Date(due);return isNaN(d)?["~","No due date"]:[d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"),MONTHS[d.getMonth()]+" "+d.getFullYear()]}
@@ -1097,7 +1106,21 @@ function lateGroups(list,late){if(!list.length)return'<p class="note">None.</p>'
   const by={};list.forEach(x=>{const t=x.type||"Other";(by[t]=by[t]||[]).push(x)});
   return Object.keys(by).sort((a,b)=>by[b].length-by[a].length||a.localeCompare(b)).map(t=>{
     const ms={};by[t].forEach(x=>{const [key,name]=lateMonth(x.due);(ms[key]=ms[key]||{name,xs:[]}).xs.push(x)});
-    return `<details class="lcat" open><summary>${esc(t)} <span class="note">${by[t].length}</span></summary>`+Object.keys(ms).sort().map(m=>`<div class="lmon">${esc(ms[m].name)} <span class="note">${ms[m].xs.length}</span></div>`+ms[m].xs.map(x=>lateRow(x,late)).join("")).join("")+"</details>"}).join("")}
+    return `<details class="lcat" open><summary>${esc(t)} <span class="note">${by[t].length}</span></summary>`+Object.keys(ms).sort().map(m=>`<div class="lmg"><div class="lmon">${esc(ms[m].name)} <span class="note">${ms[m].xs.length}</span></div>`+ms[m].xs.map(x=>lateRow(x,late)).join("")+"</div>").join("")+"</details>"}).join("")}
+// Owner 21 Dec 2026: "a search tab to enter the machine code" in Late & upcoming. Hides rows, months and types with no match;
+// a code that is not in the list but is on the map gets a button to its details.
+const lNorm=v=>String(v||"").toUpperCase().replace(/[^0-9A-Z]/g,"");
+function lateFilter(mb,qv){const q=lNorm(qv);let n=0;
+  mb.querySelectorAll(".lwrap").forEach(r=>{const ok=!q||r.dataset.lq.split(" ").some(c=>lNorm(c).includes(q));r.hidden=!ok;if(ok)n++});
+  mb.querySelectorAll(".lmg").forEach(g=>g.hidden=!g.querySelector(".lwrap:not([hidden])"));
+  mb.querySelectorAll(".lcat").forEach(c=>{const any=!!c.querySelector(".lwrap:not([hidden])");c.hidden=!any;if(q&&any)c.open=true});
+  const o=mb.querySelector("#lsout");if(!o)return;
+  if(!q){o.innerHTML="";return}
+  const shown=new Set([...mb.querySelectorAll(".lwrap:not([hidden]) [data-lcode]")].map(b=>b.dataset.lcode));
+  const other=cards.filter(c=>!shown.has(c.code)&&[c.code,c.wo,c.stock].some(v=>v&&lNorm(v).includes(q))).slice(0,6);
+  o.innerHTML=(n?`<p class="note">${n} in this list match.</p>`:`<p class="note">No late or due-soon machine matches “${esc(qv.trim())}”.</p>`)+
+    (other.length?`<p class="note">${n?"Also on the map, not in this list:":"On the map:"}</p>`+other.map(c=>`<div class="lwrap"><button type="button" class="lrow" data-lcode="${esc(c.code)}"><b>${esc(c.code)}</b><span class="r">${c.due?"due "+esc(fmt(c.due)):""}</span><small>${esc(TYPES[c.type]?TYPES[c.type][0]:c.type||"")}${c.loc?" · on map "+esc(c.loc):c.up?" · Upcoming":""}</small></button>`+(offerUrl(c)?`<a class="loff" href="${esc(offerUrl(c))}" target="_blank" rel="noopener">Offer ↗</a>`:`<span class="loff none">No offer</span>`)+"</div>").join(""):"");
+  o.querySelectorAll("[data-lcode]").forEach(b=>b.onclick=()=>openDetails(b.dataset.lcode))}
 async function openLate(){
   mOpenFor="#late";document.getElementById("mtitle").textContent="Late & upcoming";
   const mb=document.getElementById("mbody");
@@ -1105,10 +1128,11 @@ async function openLate(){
   if(!LATE){document.getElementById("msub").textContent="";mb.innerHTML='<p class="note">Not ready yet. The list is made with the data refresh (every 4 hours, or Refresh on the sheet map).</p>';if(!mdlg.open)mdlg.showModal();return}
   document.getElementById("msub").textContent="As of "+LATE.asOf;
   const sl=typeof makeLateSlides==="function"?'<p><button type="button" id="lslides">Make slides</button> <span class="note" id="lslnote"></span></p>':"";
-  mb.innerHTML=sl+`<h3>Late (${LATE.late.length})</h3>`+lateGroups(LATE.late,1)+
+  mb.innerHTML=sl+'<p class="lsearch"><input id="lsq" type="search" placeholder="Search machine code" autocomplete="off" spellcheck="false" aria-label="Search machine code"></p><div id="lsout"></div>'+`<h3>Late (${LATE.late.length})</h3>`+lateGroups(LATE.late,1)+
     `<h3>Due in the next ${LATE.ahead} days (${LATE.upcoming.length})</h3>`+lateGroups(LATE.upcoming,0)+
     '<p class="note">Late = due date passed, not packaged. Forecast = today + typical days of the stages left. Same rules as Report window &gt; Late &amp; upcoming.</p>';
   mb.querySelectorAll("[data-lcode]").forEach(b=>b.onclick=()=>{if(b.dataset.lcode)openDetails(b.dataset.lcode)});
+  {const qi=document.getElementById("lsq");qi.value=LATEQ;qi.oninput=()=>{LATEQ=qi.value;lateFilter(mb,qi.value)};if(LATEQ)lateFilter(mb,LATEQ)}
   const lb=document.getElementById("lslides");if(lb)lb.onclick=async()=>{const n=document.getElementById("lslnote");lb.disabled=true;n.textContent="Building the deck, about a minute…";
     try{const r=await makeLateSlides();n.innerHTML=r&&r.url&&/^https:\/\//.test(r.url)?`<a href="${esc(r.url)}" target="_blank">Open slides</a>`:"Done, but no link came back."}catch(e){n.textContent="Not made: "+((e&&e.message)||e)}lb.disabled=false};
   if(!mdlg.open)mdlg.showModal();
@@ -1289,7 +1313,7 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="a0523f6900";
+const FM_BUILD="243ed23d54";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
