@@ -52,8 +52,8 @@ h1{font-family:var(--display);font-weight:700;font-size:1.8rem;margin:0;letter-s
 .bars div{font-size:.56rem;color:var(--muted);font-family:var(--mono)}
 .bars i{display:block;height:4px;border-radius:99px;background:color-mix(in srgb,var(--cc) 10%,var(--line));overflow:hidden;margin-top:1px}
 .bars i s{display:block;height:100%;background:var(--ok);border-radius:99px;text-decoration:none}
-.nine .cards{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:84px;gap:10px;padding:4px}
-.nine .card,.nine .slot{height:84px;box-sizing:border-box;overflow:hidden}
+.nine .cards{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr;gap:10px;padding:4px} /* owner 27 Dec 2026: the slots were fixed at 84px and cut off the A / E / D bars; now they grow together with the tallest card, still equal */
+.nine .card,.nine .slot{min-height:84px;box-sizing:border-box;overflow:hidden}
 .nine .slot{border:1.5px dashed color-mix(in srgb,var(--zc) 45%,transparent);border-radius:10px}
 .nine .card{padding:4px 6px}
 .nine .card .type,.nine .card .stage{display:none}
@@ -196,8 +196,8 @@ button:focus-visible,.card:focus-visible,.cell:focus-visible{outline:2px solid v
   .bars{gap:10px;margin-top:8px}
   .bars div{font-size:.7rem}
   .bars i{height:6px}
-  .nine .cards{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:96px}
-  .nine .card,.nine .slot{height:96px}
+  .nine .cards{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr}
+  .nine .card,.nine .slot{min-height:96px}
   .nine .card{padding:8px}
   .nine .card .code{font-size:1.1rem}
   .nine .bars{gap:4px}
@@ -1313,7 +1313,7 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="243ed23d54";
+const FM_BUILD="445da9eb87";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
