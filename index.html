@@ -339,6 +339,12 @@ h1{background:linear-gradient(90deg,#fff,#a5b4fc);-webkit-background-clip:text;c
 .lwrap{display:flex;gap:6px;align-items:stretch;margin:6px 0}.lwrap>.lrow{flex:1;min-width:0;margin:0}
 .loff{flex:0 0 auto;display:flex;align-items:center;padding:0 10px;border-radius:10px;border:1px solid var(--accent);color:var(--accent);font-weight:700;font-size:.8rem;text-decoration:none;white-space:nowrap}
 .loff.none{border-color:var(--line);color:var(--muted);font-weight:500}
+/* Owner 28 Dec 2026: the search also lists upcoming machines that are not on the map */
+.upsh{font:700 1rem var(--display);margin:10px 2px 4px}
+.offmap{margin:0 0 12px;padding:0 12px 10px;border:1px solid var(--line);border-radius:12px;background:var(--floor);max-height:42vh;overflow:auto}
+.offmap .upsec{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),1fr));gap:6px}
+.offmap .upsh,.offmap .upsec>.note{grid-column:1/-1;margin-bottom:0}
+.offmap .lwrap{margin:0}
 [hidden]{display:none!important}
 </style>
 <div class="top">
@@ -349,7 +355,6 @@ h1{background:linear-gradient(90deg,#fff,#a5b4fc);-webkit-background-clip:text;c
   <button id="refbtn" type="button" title="Read the latest data from the sheet now">Refresh</button>
   <button id="latebtn" type="button" title="Machines late or due in the next 30 days">Late &amp; upcoming</button>
   <button id="fcbtn" type="button" title="Factory 1 machines nearest to painting">Forecast</button>
-  <button id="upbtn" type="button" title="Machines with UP in the Work Order, most ready first">Upcoming</button>
   <button id="kpibtn" type="button" title="Numbers and alerts for the whole floor">KPIs &amp; alerts</button>
   <input id="search" class="search" type="search" placeholder="Find machine code…" autocomplete="off" aria-label="Find machine code"><span class="note" id="searchcnt"></span>
   <span class="ftype" id="ftype" role="group" aria-label="Show one machine type"><button type="button" data-ft="" class="on">All</button><button type="button" data-ft="R">Router</button><button type="button" data-ft="C">CO2</button><button type="button" data-ft="M">Marker</button></span>
@@ -357,6 +362,7 @@ h1{background:linear-gradient(90deg,#fff,#a5b4fc);-webkit-background-clip:text;c
 </div>
 
 <div class="totals" id="totals" aria-label="Floor totals"></div>
+<div class="offmap" id="offmap" hidden></div>
 <div id="phone" hidden></div>
 <div class="wrap">
   <div class="floor"><div class="plan" id="plan"></div>
@@ -523,26 +529,6 @@ function fmForecastTab(values){const v=values||[],h=(v[0]||[]).map(x=>String(x??
       specs:[["Base","Base code"],["Gantry","Gantry size"],["Head","Head"],["Shoulder","Shoulder"]].map(([l,n])=>[l,g(r,n)]).filter(x=>x[1]),where:g(r,"Location"),
       lvl:isNaN(lvl)?FC_ORDER.length+1:lvl,best:lvl})}
   return out.length?{list:out,at}:null}
-// Owner 19 Dec 2026: "upcoming machines ... not delivered ... a code UP or up in the cell of codes ... first the most readiness,
-// then according to due dates" ("Own Upcoming button"). Same rules as scripts/TabGroups.gs fmUpcomingList_ (a node test keeps
-// them equal). get(tab) -> values from A1. Used when the Upcoming tab is missing. Returns the Forecast list shape + where.
-const FC_UP_TABS=[["Router","Router - Work Order","Router - Data Base",[["Base","Base"],["Gantry","Gantry"]],"Model",[["Base","Base code"],["Gantry","Gant.Size"],["Head","HEAD"],["Shoulder","G-Sh"]]],
-  ["CO2","CO2 - Work Order","Co2 - Data Base",[["Body","Body"]],"Size",[]],["Marker","Marker - Work Order","Marker - Data Base",[],"",[]]];
-function fmUpcomingFrom(get){const n=FC_ORDER.length,out=[],seen={},cl=v=>String(v??"").replace(/[\u200B-\u200D\uFEFF]/g,"").trim();
-  for(const [type,woT,dbT,parts,model,specs] of FC_UP_TABS){const wo=get(woT)||[],db=get(dbT)||[];
-    const hi=wo.findIndex(r=>(r||[]).some(c=>/^machine\s*code$/i.test(cl(c))));if(hi<0)continue;
-    const wh=wo[hi].map(c=>cl(c).toLowerCase().replace(/\s+/g," ")),iC=wh.indexOf("machine code"),iD=wh.indexOf("due date"),iS=wh.indexOf("state");
-    const dh=(db[0]||[]).map(c=>cl(c).toLowerCase()),dc=c=>c?dh.indexOf(c.toLowerCase()):-1,iK=dc("Code"),iL=dc("location"),by={};
-    for(let j=1;j<db.length;j++){const k=iK<0?"":cl((db[j]||[])[iK]).toUpperCase();if(!k)continue;const f1=iL>=0&&cl(db[j][iL]).toLowerCase()==="factory 1";if(!by[k]||(f1&&!by[k].f1))by[k]={r:db[j],f1}}
-    for(let i=hi+1;i<wo.length;i++){const r=wo[i]||[],code=iC<0?"":cl(r[iC]);
-      if(!code||!cl(r[1]).split(/[\s,;\/]+/).some(x=>x.toUpperCase()==="UP"))continue;
-      if(/^delivered$/i.test(cl(r[iD]))||(iS>=0&&/^deliv(er)?e?d$/i.test(cl(r[iS]))))continue;
-      const key=code.toUpperCase();if(seen[key])continue;seen[key]=1;
-      const d=by[key]?by[key].r:[],g=c=>{const j=dc(c);return j<0?"":cl(d[j])},w=parts.map(([p,c])=>[p,fcWord(g(c))]);
-      const lv=!w.length||w.every(p=>!p[1])?[n+1]:w.some(p=>FC_SKIP.test(p[1]))?[n+2]:w.map(p=>p[1]?fcLevel(p[1]):n+1);
-      out.push({code,type,client:g("Name"),model:model?g(model):"",due:fmIso(cl(r[iD]))||fmIso(g("Due Date")),parts:w,
-        specs:specs.map(([l,c])=>[l,g(c)]).filter(([l,v])=>v&&!/^(none|#n\/a|-+)$/i.test(v)),where:g("location"),lvl:Math.max(...lv),best:Math.min(...lv)})}}
-  return out.sort((a,b)=>a.lvl-b.lvl||a.best-b.best||(a.due||"9999").localeCompare(b.due||"9999")||a.code.localeCompare(b.code))}
 
 // Snapshot 27 Nov 2026. Location and A/E/D % from 'Machine-Location'; work order code, due and arrival dates from the Work Order tabs.
 // Removed: markers 140, 142-148, 150, 153, 155, 157-160 (Due Date cell in Marker - Work Order reads DELIVERED).
@@ -893,6 +879,7 @@ document.addEventListener("click",e=>{
   const nb=e.target.closest("[data-note]");if(nb){e.stopImmediatePropagation();openNote(nb.dataset.note);return} // owner 20 Dec 2026: note button
   const po=e.target.closest("[data-pord]");if(po){e.stopImmediatePropagation();if(!po.disabled)moveInBlock(po.dataset.pocode,+po.dataset.pord);return} // ▲ ▼ (cards and phone list)
   const ib=e.target.closest(".info");if(ib){e.stopPropagation();openDetails(ib.dataset.info);return}
+  const um=e.target.closest("[data-lup]");if(um){openDetails(um.dataset.lup);return} // owner 28 Dec: an off-map search row
   const tb=e.target.closest(".techbtn");if(tb){e.stopPropagation();const c=tb.dataset.tech;techOpen.has(c)?techOpen.delete(c):techOpen.add(c);render();return}
   if(e.target.closest("#mdlg"))return;
   if(e.target.closest("#dlshow")){showDL=!showDL;render();return}
@@ -927,20 +914,21 @@ function renderPhone(){
     h+=`<button type="button" class="pb${ks.length?" has":""}${pSel===loc?" on":""}${ks.some(k=>lateDays(k)>0)?" late":""}${BREAKS.some(b=>b.loc===loc)?" warn":""}" data-ploc="${loc}" style="--zc:var(${zc})" aria-label="${loc}, ${ks.length} machines"><span>${loc}</span><b>${ks.length||""}</b></button>`})});
   h+='</div><div class="pas">'+PAREAS.map(([l,n])=>`<button type="button" class="pa${pSel===l?" on":""}" data-ploc="${l}">${n}<b>${at(l).length}</b></button>`).join("")+(VIEW?"":'<button type="button" class="pa" data-pschem>Floor schematic</button>')+"</div>";
   const q=searchEl.value.trim().toUpperCase();
+  const off=q?upFind(q):[];
   let list,title;
   if(q){list=cs.filter(k=>[k.code,k.wo,k.stock].some(v=>String(v||"").toUpperCase().includes(q)));title=`Search “${esc(searchEl.value.trim())}”`}
   else if(pSel!=null){list=at(pSel);title=pSel.length<=3&&/\d/.test(pSel)?`Block ${pSel}`:locName(pSel==="_"?"":pSel)}
   else{list=cs.filter(k=>lateDays(k)>0).sort((a,b)=>lateDays(b)-lateDays(a));title="Late machines"}
   // Owner 20 Dec 2026: up / down buttons on the machines of a block that holds 2 or more (not in search, areas or the late list)
   const ordOn=!q&&pSel!=null&&validLoc(pSel)&&list.length>1;
-  h+=`<div class="plt">${title}<small>${list.length} · ${ordOn?(VIEW?"use ▲ ▼ to change the order (this phone only)":"use ▲ ▼ to change the order, then Save"):"tap a block above"}</small></div><div class="pl">`;
+  h+=`<div class="plt">${title}<small>${list.length+off.length} · ${ordOn?(VIEW?"use ▲ ▼ to change the order (this phone only)":"use ▲ ▼ to change the order, then Save"):"tap a block above"}</small></div><div class="pl">`;
   h+=list.length?list.map((k,i)=>{const [tn,tc]=TYPES[k.type],ld=lateDays(k),mb=v=>`<i><s style="width:${v||0}%"></s></i>`;
     const ord=ordOn?`<span class="pord"><button type="button" class="pup" data-pord="-1" data-pocode="${esc(k.code)}" aria-label="Move ${esc(k.code)} up"${i?"":" disabled"}>▲</button><button type="button" class="pdn" data-pord="1" data-pocode="${esc(k.code)}" aria-label="Move ${esc(k.code)} down"${i<list.length-1?"":" disabled"}>▼</button></span>`:"";
     return (VIEW&&!ordOn?"":'<div class="prw">')+ord+`<button type="button" class="pr" data-pcode="${esc(k.code)}" style="--cc:var(${tc})">${PHOTO[k.type]?`<img src="${PHOTO[k.type]}" alt="" loading="lazy" onerror="this.remove()">`:`<span class="pi">${tn}</span>`}
       <span class="pt"><span class="pc">${titleHtml(k)}<small>${esc(whereName(k))}</small></span>${specsHtml(specsOf(k))}${noteHtml(k).replace(/^<div/,"<span").replace(/div>$/,"span>")}
       <span class="ps" style="display:block">${stage(k)}${opNow(k)?` · <span class="opnow">${esc(opNow(k))}</span>`:""}${k.due?" · Due "+fmt(k.due):""}${ld?` · <em>${ld}d late</em>`:""}</span>${shipTxt(k)?`<span class="ps pship" style="display:block">${shipTxt(k)}</span>`:""}
-      <span class="pbar">${mb(k.a)}${mb(k.e)}${mb(k.d)}</span>${opsHtml(k)}${BREAKS.some(b=>b.codes.includes(k.code))?`<span class="ps pwarn" style="display:block">${esc(BREAKS.find(b=>b.codes.includes(k.code)).msg)}</span>`:""}</span></button>`+(VIEW?(ordOn?"</div>":""):`<span class="pside"><button type="button" class="pmv${pMove===k.code?" on":""}" data-pmove="${esc(k.code)}">${pMove===k.code?"Moving":"Move"}</button>${typeof saveNote==="function"?`<button type="button" class="pnote${noteOf(k)?" has":""}" data-note="${esc(k.code)}">Note</button>`:""}</span></div>`)}).join(""):`<div class="pempty">No machines here.</div>`;
-  ph.innerHTML=h+"</div>";
+      <span class="pbar">${mb(k.a)}${mb(k.e)}${mb(k.d)}</span>${opsHtml(k)}${BREAKS.some(b=>b.codes.includes(k.code))?`<span class="ps pwarn" style="display:block">${esc(BREAKS.find(b=>b.codes.includes(k.code)).msg)}</span>`:""}</span></button>`+(VIEW?(ordOn?"</div>":""):`<span class="pside"><button type="button" class="pmv${pMove===k.code?" on":""}" data-pmove="${esc(k.code)}">${pMove===k.code?"Moving":"Move"}</button>${typeof saveNote==="function"?`<button type="button" class="pnote${noteOf(k)?" has":""}" data-note="${esc(k.code)}">Note</button>`:""}</span></div>`)}).join(""):off.length?"":`<div class="pempty">No machines here.</div>`;
+  ph.innerHTML=h+upHtml(off)+"</div>";
 }
 document.addEventListener("click",e=>{
   if(e.target.closest("[data-pmcancel]")){pMove=null;renderPhone();return}
@@ -951,7 +939,32 @@ document.addEventListener("click",e=>{
   if(b){const l=b.dataset.ploc;pSel=pSel===l?null:l;renderPhone();const t=document.querySelector(".plt");if(t)t.scrollIntoView({behavior:"smooth",block:"start"});return}
   const r=e.target.closest("[data-pcode]");if(r)openDetails(r.dataset.pcode);
 });
-matchMedia("(max-width:700px)").addEventListener("change",()=>renderPhone());
+matchMedia("(max-width:700px)").addEventListener("change",()=>applySearch()); // redraws the phone view and the search panel
+// Owner 28 Dec 2026: "add a search for the upcoming machines": the search also finds machines that are not on the map (not in
+// the factory, no work started, so they have no card): every live Work Order row that is not out, WIP, Upcoming or arrived.
+// UPLIST holds card-shaped copies for the search and Machine details only: never put into cards, never saved, never moved.
+const lNorm=v=>String(v||"").toUpperCase().replace(/[^0-9A-Z]/g,""); // also drops the zero-width characters some codes carry
+const noZw=v=>String(v??"").replace(/[\u200B-\u200D\uFEFF]/g,"").trim();
+let UPLIST=[],UPSIG="";
+function upSet(live){ // live = a full answer (the caller skips an empty one); true when the list changed
+  const here=new Set(),m=new Map(),off=r=>!(r.out||r.wip||r.up||r.arr),rs=Object.values(live).filter(Boolean);
+  rs.forEach(r=>{if(!off(r))[r.wo,r.stock].forEach(x=>{if(lNorm(x))here.add(lNorm(x))})}); // a code on a second row that is here or gone
+  for(const r of rs){if(!off(r))continue;
+    const wo=noZw(r.wo),st=noZw(r.stock),code=wo||st,id=lNorm(wo)+"|"+lNorm(st);
+    if(!code||m.has(id)||[wo,st].some(x=>x&&here.has(lNorm(x))))continue; // the feed repeats a row under its code and its stock code
+    const show=(r.type==="C"||r.type==="M")&&st?st:code,t=typeOf(show);
+    m.set(id,{code,wo,stock:st!==code?st:"",type:t!=="O"?t:TYPES[r.type]?r.type:"O",a:r.a,e:r.e,d:r.d,due:r.due||"",arr:"",offer:r.offer||"",loc:"",size:""})}
+  UPLIST=[...m.values()].sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999")||a.code.localeCompare(b.code));
+  const sig=JSON.stringify(UPLIST),ch=sig!==UPSIG;UPSIG=sig;return ch}
+function upFind(qv){const q=lNorm(qv);if(!q)return[]; // a machine that has a card is left to the map search
+  const have=new Set();cards.forEach(k=>[k.code,k.wo,k.stock].forEach(x=>{if(x)have.add(lNorm(x))}));
+  return UPLIST.filter(k=>[k.code,k.stock].some(x=>x&&lNorm(x).includes(q))&&![k.code,k.stock].some(x=>x&&have.has(lNorm(x))))}
+function upDue(k){if(!k.due)return"no due date";const d=lDays(k.due);return `due ${esc(fmt(k.due))} · ${d<0?`<span class="bad">${-d} d late</span>`:`in ${d} d`}`}
+function upRow(k){const of=offerUrl(k);
+  return `<div class="lwrap"><button type="button" class="lrow" data-lup="${esc(k.code)}"><b>${esc(k.code)}${k.stock?` <span class="note">${esc(k.stock)}</span>`:""}</b><span class="r">${upDue(k)}</span><small>${esc(TYPES[k.type][0])}${k.a>0?` · ${esc(k.a)}% work done`:""}</small></button>`+
+    (of?`<a class="loff" href="${esc(of)}" target="_blank" rel="noopener" title="Technical offer of ${esc(k.code)}">Offer ↗</a>`:"")+"</div>"}
+const UP_MAX=20;
+const upHtml=list=>list.length?`<div class="upsec"><div class="upsh">Upcoming, not in the factory yet <span class="note">${list.length}</span></div>${list.slice(0,UP_MAX).map(upRow).join("")}${list.length>UP_MAX?`<p class="note">+${list.length-UP_MAX} more, type more of the code</p>`:""}</div>`:"";
 function applySearch(){
   const q=searchEl.value.trim().toUpperCase();document.body.classList.toggle("searching",!!q);
   let n=0,first=null;
@@ -959,11 +972,17 @@ function applySearch(){
     const hit=!!q&&!!k&&[k.code,k.wo,k.stock].some(v=>String(v||"").toUpperCase().includes(q));
     el.classList.toggle("hit",hit);if(hit){n++;if(!first)first=el}});
   const hid=q&&!n&&ftype&&cards.some(k=>k.type!==ftype&&[k.code,k.wo,k.stock].some(v=>String(v||"").toUpperCase().includes(q)));
-  document.getElementById("searchcnt").textContent=q?(n?`${n} found`:hid?"Hidden by the "+TYPES[ftype][0]+" filter":"Not on the map"):"";
+  const off=q?upFind(q):[]; // owner 28 Dec: off-map machines ignore the type filter
+  const found=[n?`${n} found`:hid?"Hidden by the "+TYPES[ftype][0]+" filter":"",off.length?`${off.length} upcoming`:""].filter(x=>x).join(" · ");
+  document.getElementById("searchcnt").textContent=q?found||"Not on the map":"";
   renderPhone();
+  const om=document.getElementById("offmap"); // wide screens: under the totals (a phone lists them after its own results)
+  if(om){const h=document.body.classList.contains("phone")?"":upHtml(off);if(om._h!==h){om._h=h;om.innerHTML=h}om.hidden=!h}
   return first;
 }
-searchEl.addEventListener("input",()=>{const f=applySearch();if(f)f.scrollIntoView({block:"center",behavior:"smooth"})});
+searchEl.addEventListener("input",()=>{const f=applySearch(),om=document.getElementById("offmap");
+  if(f)f.scrollIntoView({block:"center",behavior:"smooth"});
+  else if(om&&!om.hidden)searchEl.scrollIntoView({block:"start",behavior:"smooth"})}); // 28 Dec: only off-map matches: back up to their panel
 searchEl.addEventListener("keydown",e=>{if(e.key==="Enter"){const f=applySearch();if(f){selected=f.dataset.code;render();const g=document.querySelector(`.card[data-code="${CSS.escape(selected)}"]`);if(g)g.scrollIntoView({block:"center"})}}
   if(e.key==="Escape"){searchEl.value="";applySearch()}});
 // Owner 27 Nov: moves wait for the Save button (pending list); the sheet is not read over unsaved moves.
@@ -1047,10 +1066,11 @@ function applyLive(live,techs){
   if(OUT.size){const n0=cards.length;cards=cards.filter(k=>!isOut(k));if(cards.length!==n0)ch=true}
   if(techs)for(const k of cards){const t=techs[String(k.wo||k.code).toUpperCase()]||techs[String(k.code).toUpperCase()]||null;
     if(JSON.stringify(t)!==JSON.stringify(k.techs||null)){k.techs=t;ch=true}}
-  live=live||{};
+  live=live||{};let upCh=false;
   // owner 1 Dec: every WIP machine of the Work Order tabs is on the page; one that is missing is added under Not placed
   const have=new Set();cards.forEach(k=>[k.code,k.wo,k.stock].forEach(x=>{if(x)have.add(String(x).toUpperCase())}));
-  if(Object.keys(live).length){LIVE_WIP=new Set();for(const r of Object.values(live))if(r&&(r.wip||r.up))[r.wo,r.stock].forEach(x=>{if(x)LIVE_WIP.add(String(x).toUpperCase())})}
+  if(Object.keys(live).length){LIVE_WIP=new Set();for(const r of Object.values(live))if(r&&(r.wip||r.up))[r.wo,r.stock].forEach(x=>{if(x)LIVE_WIP.add(String(x).toUpperCase())});
+    if(upSet(live))ch=upCh=true} // owner 28 Dec: off-map machines for the search (an empty answer keeps the last list)
   for(const r of new Set(Object.values(live))){
     if(!r||!(r.wip||r.up))continue; // owner 20 Dec 2026: Upcoming machines (not in the factory yet, work started) are on the page too
     const show=(r.type==="C"||r.type==="M")&&r.stock?r.stock:r.wo;
@@ -1063,7 +1083,9 @@ function applyLive(live,techs){
     if(r.wo&&!k.wo){k.wo=r.wo;ch=true}
     const s=r.ship||null;if(JSON.stringify(s)!==JSON.stringify(k.ship||null)){if(s)k.ship=s;else delete k.ship;ch=true}}
   const n=document.getElementById("livenote");if(n)n.textContent="A / E / D % and dates live from the Work Order tabs."+(OUT.size?" Machines with an exit date in the delivery file are hidden.":"");
-  if(ch)save();return ch;
+  if(ch)save();
+  if(upCh&&mOpenFor==="#late"&&mdlg.open)lateDraw(document.getElementById("mbody")); // the list was drawn before these machines were known
+  return ch;
 }
 // Owner 30 Nov: "Machine details" button on each card, read from the Data Base tabs (header row 1, machine code in column B).
 // Lookup key = work order code when the card has one (CO2 / Marker cards show the stock code), else the card code.
@@ -1091,12 +1113,14 @@ let LATE=null,LATEQ="";
 function lateSet(x){if(!x||!Array.isArray(x.late))return;LATE=x;const b=document.getElementById("latebtn");if(b)b.textContent="Late & upcoming ("+x.late.length+")"}
 const lDays=s=>Math.round((new Date(s+"T00:00")-today)/864e5);
 function lateCard(x){const u=x.code.toUpperCase(),s=(x.stock||"").toUpperCase();return cards.find(c=>[c.code,c.wo,c.stock].some(v=>v&&(v.toUpperCase()===u||(s&&v.toUpperCase()===s))))}
-function lateRow(x,late){const d=lDays(x.due),k=lateCard(x);
+// Owner 28 Dec 2026: a row with no card takes the off-map upcoming machine of the same code, for its offer and details
+const upMatch=x=>{const ids=[x.code,x.stock].map(lNorm).filter(Boolean);return UPLIST.find(u=>[u.code,u.stock].some(v=>v&&ids.includes(lNorm(v))))};
+function lateRow(x,late){const d=lDays(x.due),k=lateCard(x),m=k||upMatch(x); // m = card or off-map machine
   const when=late?`<span class="bad">${-d} d late</span>`:`in ${d} d`;
   const fc=x.arrived?(x.forecast?"forecast "+fmt(x.forecast):""):"not arrived";
   // Owner 21 Dec 2026: search by machine code + small technical offer button on each row (opens the offer folder)
-  const of=k?offerUrl(k):"";
-  return `<div class="lwrap" data-lq="${esc([x.code,x.stock,k&&k.code,k&&k.wo].filter(Boolean).join(" ").toUpperCase())}"><button type="button" class="lrow" data-lcode="${esc(k?k.code:"")}"><b>${esc(x.code)}${x.stock?` <span class="note">${esc(x.stock)}</span>`:""}</b><span class="r">due ${esc(fmt(x.due))} · ${when}</span>
+  const of=m?offerUrl(m):"";
+  return `<div class="lwrap" data-lq="${esc([x.code,x.stock,m&&m.code,m&&m.wo,m&&m.stock].filter(Boolean).join(" ").toUpperCase())}"><button type="button" class="lrow" data-lcode="${esc(m?m.code:"")}"><b>${esc(x.code)}${x.stock?` <span class="note">${esc(x.stock)}</span>`:""}</b><span class="r">due ${esc(fmt(x.due))} · ${when}</span>
     <small>${esc(x.type)} · ${esc(x.now)} (${x.doneN}/${x.total||6}) · ${esc(fc)}${x.verdict?" · "+esc(x.verdict):""}${k&&k.loc?" · on map "+esc(k.loc):""}</small></button>`+
     (of?`<a class="loff" href="${esc(of)}" target="_blank" rel="noopener" title="Technical offer of ${esc(x.code)}">Offer ↗</a>`:`<span class="loff none" title="No technical offer found for ${esc(x.code)}">No offer</span>`)+"</div>"}
 // Owner 16 Dec 2026: "Make a categories and make it under the category per month": grouped by machine type, then by due month
@@ -1109,17 +1133,18 @@ function lateGroups(list,late){if(!list.length)return'<p class="note">None.</p>'
     return `<details class="lcat" open><summary>${esc(t)} <span class="note">${by[t].length}</span></summary>`+Object.keys(ms).sort().map(m=>`<div class="lmg"><div class="lmon">${esc(ms[m].name)} <span class="note">${ms[m].xs.length}</span></div>`+ms[m].xs.map(x=>lateRow(x,late)).join("")+"</div>").join("")+"</details>"}).join("")}
 // Owner 21 Dec 2026: "a search tab to enter the machine code" in Late & upcoming. Hides rows, months and types with no match;
 // a code that is not in the list but is on the map gets a button to its details.
-const lNorm=v=>String(v||"").toUpperCase().replace(/[^0-9A-Z]/g,"");
 function lateFilter(mb,qv){const q=lNorm(qv);let n=0;
-  mb.querySelectorAll(".lwrap").forEach(r=>{const ok=!q||r.dataset.lq.split(" ").some(c=>lNorm(c).includes(q));r.hidden=!ok;if(ok)n++});
+  mb.querySelectorAll(".lwrap[data-lq]").forEach(r=>{const ok=!q||r.dataset.lq.split(" ").some(c=>lNorm(c).includes(q));r.hidden=!ok;if(ok)n++});
   mb.querySelectorAll(".lmg").forEach(g=>g.hidden=!g.querySelector(".lwrap:not([hidden])"));
   mb.querySelectorAll(".lcat").forEach(c=>{const any=!!c.querySelector(".lwrap:not([hidden])");c.hidden=!any;if(q&&any)c.open=true});
   const o=mb.querySelector("#lsout");if(!o)return;
   if(!q){o.innerHTML="";return}
-  const shown=new Set([...mb.querySelectorAll(".lwrap:not([hidden]) [data-lcode]")].map(b=>b.dataset.lcode));
+  const shown=new Set([...mb.querySelectorAll(".lwrap[data-lq]:not([hidden]) [data-lcode]")].map(b=>b.dataset.lcode));
   const other=cards.filter(c=>!shown.has(c.code)&&[c.code,c.wo,c.stock].some(v=>v&&lNorm(v).includes(q))).slice(0,6);
+  const listed=new Set();mb.querySelectorAll(".lwrap[data-lq]").forEach(r=>r.dataset.lq.split(" ").forEach(c=>listed.add(lNorm(c))));
+  const off=upFind(qv).filter(k=>![k.code,k.stock].some(x=>x&&listed.has(lNorm(x)))); // owner 28 Dec: the off-map ones here too
   o.innerHTML=(n?`<p class="note">${n} in this list match.</p>`:`<p class="note">No late or due-soon machine matches “${esc(qv.trim())}”.</p>`)+
-    (other.length?`<p class="note">${n?"Also on the map, not in this list:":"On the map:"}</p>`+other.map(c=>`<div class="lwrap"><button type="button" class="lrow" data-lcode="${esc(c.code)}"><b>${esc(c.code)}</b><span class="r">${c.due?"due "+esc(fmt(c.due)):""}</span><small>${esc(TYPES[c.type]?TYPES[c.type][0]:c.type||"")}${c.loc?" · on map "+esc(c.loc):c.up?" · Upcoming":""}</small></button>`+(offerUrl(c)?`<a class="loff" href="${esc(offerUrl(c))}" target="_blank" rel="noopener">Offer ↗</a>`:`<span class="loff none">No offer</span>`)+"</div>").join(""):"");
+    (other.length?`<p class="note">${n?"Also on the map, not in this list:":"On the map:"}</p>`+other.map(c=>`<div class="lwrap"><button type="button" class="lrow" data-lcode="${esc(c.code)}"><b>${esc(c.code)}</b><span class="r">${c.due?"due "+esc(fmt(c.due)):""}</span><small>${esc(TYPES[c.type]?TYPES[c.type][0]:c.type||"")}${c.loc?" · on map "+esc(c.loc):c.up?" · Upcoming":""}</small></button>`+(offerUrl(c)?`<a class="loff" href="${esc(offerUrl(c))}" target="_blank" rel="noopener">Offer ↗</a>`:`<span class="loff none">No offer</span>`)+"</div>").join(""):"")+upHtml(off);
   o.querySelectorAll("[data-lcode]").forEach(b=>b.onclick=()=>openDetails(b.dataset.lcode))}
 async function openLate(){
   mOpenFor="#late";document.getElementById("mtitle").textContent="Late & upcoming";
@@ -1128,15 +1153,19 @@ async function openLate(){
   if(!LATE){document.getElementById("msub").textContent="";mb.innerHTML='<p class="note">Not ready yet. The list is made with the data refresh (every 4 hours, or Refresh on the sheet map).</p>';if(!mdlg.open)mdlg.showModal();return}
   document.getElementById("msub").textContent="As of "+LATE.asOf;
   const sl=typeof makeLateSlides==="function"?'<p><button type="button" id="lslides">Make slides</button> <span class="note" id="lslnote"></span></p>':"";
-  mb.innerHTML=sl+'<p class="lsearch"><input id="lsq" type="search" placeholder="Search machine code" autocomplete="off" spellcheck="false" aria-label="Search machine code"></p><div id="lsout"></div>'+`<h3>Late (${LATE.late.length})</h3>`+lateGroups(LATE.late,1)+
-    `<h3>Due in the next ${LATE.ahead} days (${LATE.upcoming.length})</h3>`+lateGroups(LATE.upcoming,0)+
-    '<p class="note">Late = due date passed, not packaged. Forecast = today + typical days of the stages left. Same rules as Report window &gt; Late &amp; upcoming.</p>';
-  mb.querySelectorAll("[data-lcode]").forEach(b=>b.onclick=()=>{if(b.dataset.lcode)openDetails(b.dataset.lcode)});
-  {const qi=document.getElementById("lsq");qi.value=LATEQ;qi.oninput=()=>{LATEQ=qi.value;lateFilter(mb,qi.value)};if(LATEQ)lateFilter(mb,LATEQ)}
+  mb.innerHTML=sl+'<p class="lsearch"><input id="lsq" type="search" placeholder="Search machine code" autocomplete="off" spellcheck="false" aria-label="Search machine code"></p><div id="lsout"></div><div id="llist"></div>';
+  {const qi=document.getElementById("lsq");qi.value=LATEQ;qi.oninput=()=>{LATEQ=qi.value;lateFilter(mb,qi.value)}}
+  lateDraw(mb);
   const lb=document.getElementById("lslides");if(lb)lb.onclick=async()=>{const n=document.getElementById("lslnote");lb.disabled=true;n.textContent="Building the deck, about a minute…";
     try{const r=await makeLateSlides();n.innerHTML=r&&r.url&&/^https:\/\//.test(r.url)?`<a href="${esc(r.url)}" target="_blank">Open slides</a>`:"Done, but no link came back."}catch(e){n.textContent="Not made: "+((e&&e.message)||e)}lb.disabled=false};
   if(!mdlg.open)mdlg.showModal();
 }
+function lateDraw(mb){const box=mb.querySelector("#llist");if(!box||!LATE)return;
+  box.innerHTML=`<h3>Late (${LATE.late.length})</h3>`+lateGroups(LATE.late,1)+
+    `<h3>Due in the next ${LATE.ahead} days (${LATE.upcoming.length})</h3>`+lateGroups(LATE.upcoming,0)+
+    '<p class="note">Late = due date passed, not packaged. Forecast = today + typical days of the stages left. Same rules as Report window &gt; Late &amp; upcoming.</p>';
+  box.querySelectorAll("[data-lcode]").forEach(b=>b.onclick=()=>{if(b.dataset.lcode)openDetails(b.dataset.lcode)});
+  if(LATEQ)lateFilter(mb,LATEQ)}
 document.getElementById("latebtn").onclick=()=>openLate();
 // Owner 16 Dec 2026: Forecast = Factory 1 machines nearest to painting (Router: Base and Gantry both; CO2: Body). Marker left out.
 const fcCard=x=>{const u=x.code.toUpperCase();return cards.find(c=>[c.code,c.wo,c.stock].some(v=>v&&v.toUpperCase()===u))};
@@ -1167,26 +1196,6 @@ async function openForecast(){
   if(!mdlg.open)mdlg.showModal();
 }
 {const fb=document.getElementById("fcbtn");if(fb)fb.onclick=()=>openForecast();}
-// Owner 19 Dec 2026: Upcoming = machines with UP in the codes cell (column B) of their Work Order tab and not delivered,
-// most ready first (same stage order as the Forecast), then by due date. Reads the "Upcoming" tab (rebuilt every 4 hours).
-let UPC=null;
-async function openUpcoming(){
-  mOpenFor="#up";document.getElementById("mtitle").textContent="Upcoming machines";document.getElementById("msub").textContent="";
-  const mb=document.getElementById("mbody");
-  if(typeof fetchUpcoming!=="function"){mb.innerHTML='<p class="note">Not available here.</p>';if(!mdlg.open)mdlg.showModal();return}
-  if(!UPC||Date.now()-UPC.t>300000){mb.innerHTML='<p class="note">Reading the Upcoming tab…</p>';if(!mdlg.open)mdlg.showModal();
-    try{const r=await fetchUpcoming(),ft=r.tab?fmForecastTab(r.tab):null;
-      UPC=ft?{t:Date.now(),at:"updated "+(ft.at||"?"),list:ft.list}:r.tab?{t:Date.now(),at:"read "+hhmm(new Date()),list:[]}:{t:Date.now(),at:"read "+hhmm(new Date())+" from the Work Order tabs",list:fmUpcomingFrom(r.get)}}
-    catch(e){if(mOpenFor==="#up")mb.innerHTML=`<p class="note">Could not read the sheet (${esc((e&&e.message)||e)}).</p>`;return}
-    if(mOpenFor!=="#up")return}
-  document.getElementById("msub").textContent=UPC.list.length+" with UP in the Work Order · "+UPC.at;
-  const ty=t=>UPC.list.filter(x=>x.type===t),sec=t=>ty(t).length?`<h3>${t} (${ty(t).length})</h3>`+fcGroups(ty(t)):"";
-  mb.innerHTML=`<p class="note">Not delivered and UP in the codes cell (column B) of the Work Order. Most ready first, then by due date. Stage order: ${FC_ORDER.slice().reverse().join(" → ")}. Markers have no stages in the Data Base, so they go by due date.</p>`+
-    (UPC.list.length?sec("Router")+sec("CO2")+sec("Marker"):'<p class="note">No machine has UP in its Work Order now.</p>');
-  mb.querySelectorAll("[data-lcode]").forEach(b=>b.onclick=()=>{if(b.dataset.lcode)openDetails(b.dataset.lcode)});
-  if(!mdlg.open)mdlg.showModal();
-}
-{const ub=document.getElementById("upbtn");if(ub)ub.onclick=()=>openUpcoming();}
 {const sb=document.getElementById("schembtn");if(sb)sb.onclick=()=>openSchematic();const kb=document.getElementById("kpibtn");if(kb)kb.onclick=()=>openKpis();}
 // Phase 3 (review bug 20): Enter works like a tap on a card, a block or an area (keyboard use)
 document.addEventListener("keydown",e=>{if(e.key!=="Enter"||e.target.closest("input,button,textarea,select,a,#mdlg"))return;
@@ -1196,12 +1205,14 @@ document.addEventListener("keydown",e=>{if(e.key!=="Enter"||e.target.closest("in
 const mdlg=document.getElementById("mdlg");let mOpenFor="";
 document.getElementById("mclose").onclick=()=>mdlg.close();
 mdlg.addEventListener("click",e=>{if(e.target===mdlg)mdlg.close()});
+// Owner 28 Dec 2026: what is known at once about a machine that is not on the map
+const upFacts=k=>`<dl><dt>Type</dt><dd>${esc(TYPES[k.type][0])}</dd>${k.stock?`<dt>Stock code</dt><dd>${esc(k.stock)}</dd>`:""}<dt>Due</dt><dd>${upDue(k).replace(/^due /,"")}</dd><dt>Arrival</dt><dd>Not arrived</dd>${k.a>0?`<dt>Work done</dt><dd>${esc(k.a)}%</dd>`:""}<dt>Location</dt><dd>Upcoming, not in the factory yet</dd></dl>`;
 async function openDetails(code){
-  const k=cards.find(c=>c.code===code);if(!k)return;
+  const card=cards.find(c=>c.code===code),k=card||UPLIST.find(c=>c.code===code);if(!k)return;
   const tabs=DB_TABS[k.type]||DB_ALL,key=dbKey(k),mb=document.getElementById("mbody");mOpenFor=code;
   document.getElementById("mtitle").textContent=k.code;
   document.getElementById("msub").textContent=k.wo&&k.wo!==k.code?"Work order "+k.wo:"";
-  mb.innerHTML=(offerUrl(k)?`<p class="offer"><a href="${esc(offerUrl(k))}" target="_blank" rel="noopener">Technical offer ↗</a></p>`:"")+'<div id="mhist"><p class="note">Reading durations and technicians…</p></div><div id="mdb"><p class="note">Reading the Data Base tab…</p></div><div id="msnap"></div>';
+  mb.innerHTML=(offerUrl(k)?`<p class="offer"><a href="${esc(offerUrl(k))}" target="_blank" rel="noopener">Technical offer ↗</a></p>`:"")+(card?"":upFacts(k))+'<div id="mhist"><p class="note">Reading durations and technicians…</p></div><div id="mdb"><p class="note">Reading the Data Base tab…</p></div><div id="msnap"></div>';
   if(snapGet(key)&&DSNAP.at)document.getElementById("msnap").innerHTML=`<p class="note">Saved copy · ${esc(DSNAP.at.replace(/ · \d+ s$/,""))} (new copy every 4 hours)</p>`;
   if(typeof moveHistory==="function"){const mv=moveHistory(k);if(mv)document.getElementById("msnap").insertAdjacentHTML("beforebegin",mv)}
   if(!mdlg.open)mdlg.showModal();
@@ -1295,7 +1306,6 @@ async function loadFileFeed(){
   if(!liveGot)setSync(liveFailed?"Sheet slow, showing saved copy of "+copyAt:"Saved copy of "+copyAt+" · getting live…",liveFailed); // review 14 Dec: say how old the copy is
 }
 const fetchLate=()=>feed({q:"late"});
-const fetchUpcoming=()=>feed({q:"upcoming"},90000); // owner 19 Dec 2026: {tab} = the ranked Upcoming list
 const fetchForecast=()=>feed({q:"forecast"},90000); // owner 16 Dec 2026: {router, co2} = Factory 1 rows of the two Data Base tabs // owner 9 Dec: made on request when the saved copy has no list yet
 // Owner 15 Dec 2026 ("the data doesn't come, still loading"): details opened before the saved copy (snap.json) arrived went to
 // the slow sheet and waited up to 6 min. Now they wait for the copy first (max 20 s), and the sheet gets 90 s, then a clear message.
@@ -1313,7 +1323,7 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="445da9eb87";
+const FM_BUILD="e60d814c91";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
