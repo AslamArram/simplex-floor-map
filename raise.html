@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New raise system</title>
+<meta name="claude:search" content="An animated six-screen presentation that explains a yearly raise system and a monthly bonus: what counts, a calculator with three sliders, extras, waiting time and bonus start points. White ground with one solid blue shape. Also: slides, deck, explainer.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;800&display=swap">
+<style>
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#ffffff, #0a0f1c);
+  --ink: light-dark(#0b1220, #f3f6ff);
+  --blue: light-dark(#1747ff, #4a6dff);
+  --grey: light-dark(#dde1ea, #283047);
+  --soft: light-dark(#475067, #b7bfd3);
+  --accent: #ffb300;
+  --on-accent: #0b1220;
+  --pad: clamp(20px, 4.5vw, 72px);
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  overflow: hidden;
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 18px/1.4 "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.app { height: 100%; display: flex; flex-direction: column; }
+
+/* Horizontal scroller */
+.deck {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.deck::-webkit-scrollbar { display: none; }
+.screen {
+  flex: 0 0 100%;
+  min-width: 0;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.wrap {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(20px, 5vh, 56px) var(--pad) clamp(16px, 3vh, 32px);
+}
+h1, h2 {
+  font-size: clamp(32px, 5vw, 60px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.lead { font-size: clamp(19px, 2.2vw, 30px); line-height: 1.3; text-wrap: balance; }
+.small { font-size: clamp(16px, 1.5vw, 22px); color: var(--soft); }
+.big { font-weight: 800; line-height: 0.9; letter-spacing: -0.04em; white-space: nowrap; }
+
+/* 1. Rising column */
+.s1 .wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(360px, 1fr);
+  column-gap: var(--pad);
+  padding-bottom: 0;
+}
+.s1 .intro { align-self: center; padding-bottom: 6vh; }
+.s1 .lead { margin-top: 24px; max-width: 18em; }
+.s1 .scale { position: relative; min-height: 0; }
+.s1 .column {
+  position: absolute;
+  right: 0; bottom: 0; top: 0;
+  width: 30%;
+  background: var(--blue);
+  transform-origin: bottom;
+}
+.s1 .mark {
+  position: absolute;
+  left: 0; right: 30%;
+  height: 0;
+  border-top: 3px solid var(--ink);
+}
+.s1 .mark span { position: absolute; left: 0; }
+.s1 .high { top: 0; }
+.s1 .high span { top: 18px; font-size: clamp(88px, min(17vw, 30vh), 240px); }
+.s1 .low { bottom: 40%; }
+.s1 .low span { bottom: 12px; font-size: clamp(56px, min(9vw, 17vh), 130px); }
+.s1 .column::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 40%;
+  border-top: 3px solid var(--ground);
+}
+
+/* 2. One bar in three pieces */
+.s2 .parts {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 3fr) minmax(0, 3fr);
+  gap: 8px;
+  align-content: center;
+  padding-top: 24px;
+}
+.s2 .part { display: flex; flex-direction: column; min-width: 0; }
+.s2 .piece {
+  height: clamp(240px, 52vh, 480px);
+  background: var(--blue);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(14px, 2vw, 32px);
+}
+.s2 .piece .name { font-size: clamp(20px, 2.2vw, 32px); font-weight: 800; line-height: 1.15; }
+.s2 .piece .big { font-size: clamp(64px, min(12vw, 26vh), 210px); }
+.s2 .part p { margin-top: 16px; padding-right: 8px; font-size: clamp(17px, 1.7vw, 25px); }
+
+/* 3. Calculator */
+.s3 .wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto clamp(110px, 14vw, 230px);
+  grid-template-rows: auto auto 1fr;
+  grid-template-areas:
+    "head figure column"
+    "controls figure column"
+    "result figure column";
+  column-gap: clamp(20px, 3vw, 48px);
+  padding-bottom: 0;
+}
+.s3 h2 { grid-area: head; }
+.s3 .controls { grid-area: controls; margin-top: clamp(12px, 3.5vh, 36px); max-width: 560px; }
+.s3 .result { grid-area: result; align-self: center; padding: 14px 0 24px; }
+.s3 .figure { grid-area: figure; align-self: center; text-align: right; }
+.s3 .figure .big { display: block; font-size: clamp(88px, min(11.5vw, 24vh), 200px); }
+.s3 .stage { grid-area: column; position: relative; min-height: 0; margin-top: 8px; }
+.s3 .column {
+  position: absolute;
+  inset: 0;
+  background: var(--blue);
+  transform-origin: bottom;
+  transform: scaleY(var(--level, 0.86));
+  transition: transform 0.25s ease-out;
+}
+.slider { display: grid; grid-template-columns: 1fr auto; align-items: end; margin-bottom: clamp(4px, 1.6vh, 16px); }
+.slider label { font-size: 19px; font-weight: 600; }
+.slider .value { font-size: 30px; font-weight: 800; line-height: 1; }
+input[type=range] {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 44px;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: var(--grey); }
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 30px; height: 30px;
+  margin-top: -11px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+}
+input[type=range]::-moz-range-track { height: 8px; border-radius: 4px; background: var(--grey); }
+input[type=range]::-moz-range-thumb { width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--ink); }
+.s3 .money { font-size: clamp(18px, 1.7vw, 23px); font-weight: 600; max-width: 24em; }
+.s3 .money strong { font-size: 2em; font-weight: 800; white-space: nowrap; }
+.s3 .result .small { margin-top: 6px; max-width: 32em; }
+
+/* 4. Two ways */
+.s4 .wrap { padding-bottom: 0; }
+.s4 .halves {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: clamp(16px, 4vw, 64px);
+  margin-top: 16px;
+}
+.s4 .half { display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
+.s4 .words { padding-bottom: 20px; }
+.s4 .words .small { margin-top: 10px; max-width: 30em; }
+.s4 .lead { font-weight: 600; max-width: 20em; }
+.s4 .mass {
+  display: flex;
+  align-items: flex-end;
+  padding: clamp(14px, 2.5vw, 36px);
+  overflow: hidden;
+  transform-origin: bottom;
+}
+.s4 .mass .big { font-size: clamp(72px, min(17vw, 28vh), 240px); }
+.s4 .extra { height: clamp(160px, 30vh, 320px); background: var(--accent); color: var(--on-accent); }
+.s4 .move { height: clamp(250px, 49vh, 520px); background: var(--blue); color: #fff; }
+
+/* 5. Waiting */
+.s5 .rows { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; gap: 28px; padding-top: 16px; }
+h3 { font-size: clamp(21px, 2.4vw, 32px); font-weight: 800; line-height: 1.15; margin-bottom: 12px; }
+.track { display: flex; align-items: stretch; gap: clamp(3px, 0.7vw, 10px); height: clamp(52px, 14vh, 140px); }
+.track i { flex: 1; min-width: 0; background: var(--blue); transform-origin: bottom; }
+.track i.wait { background: transparent; box-shadow: inset 0 0 0 2px var(--blue); }
+.track b { flex: 0 0 clamp(6px, 0.8vw, 10px); background: var(--ink); margin: -10px clamp(2px, 0.6vw, 8px) 0 0; }
+.rows p { margin-top: 14px; font-size: clamp(18px, 1.8vw, 25px); max-width: 46em; text-wrap: balance; }
+
+/* 6. Monthly bonus */
+.s6 .points { margin: auto 0; padding: clamp(16px, 3vh, 32px) 0; }
+.s6 .tags { position: relative; height: 34px; font-weight: 800; font-size: clamp(17px, 2vw, 28px); line-height: 30px; white-space: nowrap; }
+.s6 .tags span { position: absolute; top: 0; }
+.s6 .ceiling-tag { right: 24%; padding-right: 10px; }
+.s6 .start-tag { left: 26%; padding-left: 12px; }
+.s6 .next-tag { right: 0; }
+.s6 .bar { position: relative; height: clamp(60px, 14vh, 130px); margin: 4px 0; }
+.s6 .bar > * { position: absolute; top: 0; bottom: 0; }
+.s6 .none { left: 0; width: 26%; background: var(--grey); }
+.s6 .paid { left: 26%; width: 50%; background: var(--blue); transform-origin: left; }
+.s6 .start { left: 26%; width: 3px; background: var(--ink); bottom: -30px; }
+.s6 .top { left: 76%; width: 3px; background: var(--ink); top: -30px; }
+.s6 .carried { left: 85%; width: 15%; background: var(--accent); }
+.s6 .lower { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px var(--pad); }
+.s6 .rules { flex: 1; min-width: 0; }
+.s6 .rules p { font-size: clamp(18px, 1.7vw, 24px); margin-bottom: 10px; text-wrap: balance; }
+.s6 .rules .trial {
+  display: inline-block;
+  margin: 6px 0 0;
+  padding: 8px 16px;
+  background: var(--ink);
+  color: var(--ground);
+  font-weight: 800;
+  font-size: clamp(17px, 1.5vw, 21px);
+}
+.s6 .starts > p { font-weight: 600; margin-bottom: 8px; }
+.s6 .starts ul { display: flex; gap: clamp(20px, 3.5vw, 56px); list-style: none; }
+.s6 .starts li { display: flex; flex-direction: column; }
+.s6 .starts li span { font-size: 17px; color: var(--soft); order: 2; margin-top: 4px; }
+.s6 .starts li strong { font-size: clamp(56px, min(7.5vw, 15vh), 130px); }
+
+/* Bottom bar */
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px var(--pad) calc(8px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--grey);
+}
+.nav button {
+  min-width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0 12px;
+}
+@media (hover: hover) { .nav button:hover { background: var(--grey); } }
+.nav button:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.nav button[aria-disabled=true] { opacity: 0.35; cursor: default; background: transparent; }
+.dots { display: flex; }
+.nav .dots button { min-width: 0; width: 28px; padding: 0; display: grid; place-items: center; }
+.dots button::before { content: ""; width: 10px; height: 10px; border-radius: 5px; background: var(--soft); opacity: 0.45; }
+.dots button[aria-current=true]::before { width: 22px; background: var(--blue); opacity: 1; }
+.right { display: flex; gap: 4px; }
+#full { display: flex; align-items: center; gap: 8px; }
+#full[hidden] { display: none; }
+#full svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+
+/* Narrow screens */
+@media (max-width: 900px) {
+  .s3 .wrap {
+    grid-template-columns: minmax(0, 1fr) clamp(76px, 20vw, 170px);
+    grid-template-rows: auto auto auto minmax(150px, 1fr);
+    grid-template-areas:
+      "head head"
+      "controls controls"
+      "figure column"
+      "result column";
+    column-gap: 20px;
+  }
+  .s3 .controls { max-width: none; }
+  .s3 .figure { text-align: left; align-self: end; margin-top: 12px; }
+  .s3 .figure .big { font-size: clamp(80px, min(17vw, 16vh), 150px); }
+  .s3 .result { align-self: start; }
+  .s6 .lower { flex-direction: column; align-items: flex-start; }
+  .s6 .rules { flex: none; }
+  .s6 .starts li strong { font-size: clamp(64px, min(13vw, 12vh), 120px); }
+}
+@media (max-width: 600px) {
+  .s1 .wrap { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(340px, 1fr); }
+  .s1 .intro { padding-bottom: 24px; }
+  .s1 .column, .s1 .mark { --col: 42%; }
+  .s1 .column { width: var(--col); }
+  .s1 .mark { right: var(--col); }
+  .s1 .high span { font-size: clamp(88px, 27vw, 150px); }
+  .s1 .low span { font-size: clamp(56px, 16vw, 90px); }
+
+  .s2 .parts { grid-template-columns: minmax(0, 1fr); gap: 14px; --u: clamp(36px, 5.6vh, 56px); }
+  .s2 .piece { height: calc(var(--u) * 3); flex-direction: row-reverse; align-items: flex-end; gap: 12px; padding: 14px 18px; }
+  .s2 .part:first-child .piece { height: calc(var(--u) * 4); }
+  .s2 .piece .name { text-align: right; }
+  .s2 .piece .big { font-size: clamp(72px, 23vw, 120px); }
+  .s2 .part p { margin-top: 6px; }
+
+  .s3 .money strong { font-size: 1.6em; }
+
+  .s4 .halves { column-gap: 12px; }
+  .s4 .mass { padding: 12px; }
+  .s4 .lead { font-size: 19px; }
+  .s4 .mass .big { font-size: clamp(64px, 19vw, 100px); }
+
+  .nav { padding-left: 8px; padding-right: 8px; gap: 2px; }
+  .nav button { padding: 0 8px; font-size: 16px; }
+  .nav .dots button { width: 22px; }
+  .dots button[aria-current=true]::before { width: 18px; }
+  #full span { display: none; }
+}
+
+/* Motion. The base state is the final state; .armed holds the start until .play. */
+.play .grow, .armed .grow { animation: grow 1s cubic-bezier(.2,.8,.2,1) var(--d, 0s) both; }
+.play .across, .armed .across { animation: across 1.1s cubic-bezier(.2,.8,.2,1) var(--d, 0s) both; }
+.play .rise, .armed .rise { animation: rise 0.6s ease-out var(--d, 0s) both; }
+.play .split, .armed .split { animation: split 0.9s cubic-bezier(.2,.8,.2,1) var(--d, 0s) both; }
+.play .carry, .armed .carry { animation: carry 0.9s ease-in-out 1.3s both; }
+.armed * { animation-play-state: paused !important; }
+@keyframes grow { from { transform: scaleY(0); } }
+@keyframes across { from { transform: scaleX(0); } }
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } }
+@keyframes split { from { transform: translateX(var(--from, 0)); clip-path: inset(100% 0 0 0); } }
+@keyframes carry { from { transform: translateX(-58%); } }
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+  .deck { scroll-behavior: auto; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+<main class="deck" id="deck">
+
+  <section class="screen s1" aria-label="Screen 1 of 6">
+    <div class="wrap">
+      <div class="intro">
+        <h1 class="rise">The new raise system</h1>
+        <p class="lead rise" style="--d:.15s">Every January, your result moves your raise from 10% to 25% of your basic salary.</p>
+      </div>
+      <div class="scale">
+        <div class="column grow"></div>
+        <div class="mark high rise" style="--d:.8s"><span class="big" data-count="25" data-from="10" data-suffix="%">25%</span></div>
+        <div class="mark low rise" style="--d:.35s"><span class="big" data-count="10" data-suffix="%">10%</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen s2" aria-label="Screen 2 of 6">
+    <div class="wrap">
+      <h2 class="rise">Three things make your result</h2>
+      <div class="parts">
+        <div class="part">
+          <div class="piece split" style="--from:12px"><span class="name">Score from your head</span><span class="big" data-count="40" data-suffix="%">40%</span></div>
+          <p class="small rise" style="--d:.5s">Average of the four quarters</p>
+        </div>
+        <div class="part">
+          <div class="piece split" style="--d:.15s"><span class="name">Your KPI</span><span class="big" data-count="30" data-suffix="%">30%</span></div>
+          <p class="small rise" style="--d:.65s">Average of the year</p>
+        </div>
+        <div class="part">
+          <div class="piece split" style="--from:-12px;--d:.3s"><span class="name">Your skills</span><span class="big" data-count="30" data-suffix="%">30%</span></div>
+          <p class="small rise" style="--d:.8s">Skill matrix at the end of the year</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen s3" aria-label="Screen 3 of 6">
+    <div class="wrap">
+      <h2 class="rise">Try it</h2>
+      <div class="controls">
+        <div class="slider">
+          <label for="s-head">Head score</label><span class="value" aria-hidden="true">90</span>
+          <input type="range" id="s-head" min="0" max="100" step="1" value="90" autocomplete="off">
+        </div>
+        <div class="slider">
+          <label for="s-kpi">KPI</label><span class="value" aria-hidden="true">95</span>
+          <input type="range" id="s-kpi" min="0" max="100" step="1" value="95" autocomplete="off">
+        </div>
+        <div class="slider">
+          <label for="s-skills">Skills</label><span class="value" aria-hidden="true">60</span>
+          <input type="range" id="s-skills" min="0" max="100" step="1" value="60" autocomplete="off">
+        </div>
+      </div>
+      <div class="figure">
+        <output class="big" id="out-raise" for="s-head s-kpi s-skills" aria-label="Your raise">22.4%</output>
+      </div>
+      <div class="result">
+        <p class="money">On a basic salary of 8,000 EGP: <br><strong><output id="out-egp" for="s-head s-kpi s-skills">+1,800</output> EGP</strong> a&nbsp;month</p>
+        <p class="small">8,000 EGP is only an example. The new salary is rounded up to the next 50 EGP.</p>
+      </div>
+      <div class="stage" aria-hidden="true"><div class="grow" style="position:absolute;inset:0;transform-origin:bottom"><div class="column" id="column"></div></div></div>
+    </div>
+  </section>
+
+  <section class="screen s4" aria-label="Screen 4 of 6">
+    <div class="wrap">
+      <h2 class="rise">Two ways to get more</h2>
+      <div class="halves">
+        <div class="half">
+          <div class="words rise" style="--d:.3s">
+            <p class="lead">When you pass 5 full years in the company. One time only.</p>
+            <p class="small">In January 2027, everyone already past 5 years gets it. Not for department heads.</p>
+          </div>
+          <div class="mass extra grow"><span class="big" data-count="5" data-prefix="+" data-suffix="%">+5%</span></div>
+        </div>
+        <div class="half">
+          <div class="words rise" style="--d:.5s">
+            <p class="lead">When you move to a higher job title.</p>
+            <p class="small">It replaces the normal raise.</p>
+          </div>
+          <div class="mass move grow" style="--d:.2s"><span class="big" data-count="40" data-suffix="%">40%</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen s5" aria-label="Screen 5 of 6">
+    <div class="wrap">
+      <h2 class="rise">When the raise waits</h2>
+      <div class="rows">
+        <div>
+          <h3>New in the company</h3>
+          <div class="track" role="img" aria-label="12 months: the first 6 are waiting, the raise can come after them">
+            <i class="wait grow" style="--d:.05s"></i><i class="wait grow" style="--d:.1s"></i><i class="wait grow" style="--d:.15s"></i><i class="wait grow" style="--d:.2s"></i><i class="wait grow" style="--d:.25s"></i><i class="wait grow" style="--d:.3s"></i>
+            <i class="grow" style="--d:.6s"></i><i class="grow" style="--d:.68s"></i><i class="grow" style="--d:.76s"></i><i class="grow" style="--d:.84s"></i><i class="grow" style="--d:.92s"></i><i class="grow" style="--d:1s"></i>
+          </div>
+          <p>The first raise comes after more than 6 months.</p>
+        </div>
+        <div>
+          <h3>Big raise during the year</h3>
+          <div class="track" role="img" aria-label="A marker for the big raise, then 12 full months">
+            <b class="grow" style="--d:.5s"></b>
+            <i class="grow" style="--d:.9s"></i><i class="grow" style="--d:.98s"></i><i class="grow" style="--d:1.06s"></i><i class="grow" style="--d:1.14s"></i><i class="grow" style="--d:1.22s"></i><i class="grow" style="--d:1.3s"></i><i class="grow" style="--d:1.38s"></i><i class="grow" style="--d:1.46s"></i><i class="grow" style="--d:1.54s"></i><i class="grow" style="--d:1.62s"></i><i class="grow" style="--d:1.7s"></i><i class="grow" style="--d:1.78s"></i>
+          </div>
+          <p>If your salary went up by more than 1,000 EGP extra during the year, the next raise comes after a full year.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen s6" aria-label="Screen 6 of 6">
+    <div class="wrap">
+      <h2 class="rise">And every month, a bonus</h2>
+      <div class="points">
+        <div class="tags"><span class="ceiling-tag rise" style="--d:1s">Up to 30% of your salary</span></div>
+        <div class="bar" aria-hidden="true">
+          <div class="none"></div>
+          <div class="paid across" style="--d:.2s"></div>
+          <div class="start"></div>
+          <div class="top"></div>
+          <div class="carried carry"></div>
+        </div>
+        <div class="tags"><span class="start-tag">Start line</span><span class="next-tag rise" style="--d:1.9s">next month</span></div>
+      </div>
+      <div class="lower">
+        <div class="rules">
+          <p>Pass your department's start line and every extra point pays.</p>
+          <p>Points above the ceiling move to the next month only.</p>
+          <p class="trial rise" style="--d:.6s">January 2027 is a trial, without payment.</p>
+        </div>
+        <div class="starts">
+          <p>Start line, points a month</p>
+          <ul>
+            <li class="rise" style="--d:.3s"><span>Assembly</span><strong class="big" data-count="9.5" data-dec="1">9.5</strong></li>
+            <li class="rise" style="--d:.45s"><span>Electricity</span><strong class="big" data-count="23">23</strong></li>
+            <li class="rise" style="--d:.6s"><span>Delivery</span><strong class="big" data-count="8">8</strong></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<nav class="nav" aria-label="Presentation">
+  <button type="button" id="prev">Previous</button>
+  <div class="dots">
+    <button type="button" aria-label="Screen 1: The new raise system" aria-current="true"></button>
+    <button type="button" aria-label="Screen 2: Three things make your result"></button>
+    <button type="button" aria-label="Screen 3: Try it"></button>
+    <button type="button" aria-label="Screen 4: Two ways to get more"></button>
+    <button type="button" aria-label="Screen 5: When the raise waits"></button>
+    <button type="button" aria-label="Screen 6: And every month, a bonus"></button>
+  </div>
+  <div class="right">
+    <button type="button" id="next">Next</button>
+    <button type="button" id="full" aria-label="Full screen" hidden>
+      <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1 6V1h5M12 1h5v5M17 12v5h-5M6 17H1v-5"/></svg><span>Full screen</span>
+    </button>
+  </div>
+</nav>
+</div>
+
+<script>
+{
+  const deck = document.getElementById('deck');
+  const screens = [...deck.querySelectorAll('.screen')];
+  const dots = [...document.querySelectorAll('.dots button')];
+  const prev = document.getElementById('prev');
+  const next = document.getElementById('next');
+  const full = document.getElementById('full');
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+  /* Calculator */
+  const sliders = ['s-head', 's-kpi', 's-skills'].map(id => document.getElementById(id));
+  const outRaise = document.getElementById('out-raise');
+  const outEgp = document.getElementById('out-egp');
+  const column = document.getElementById('column');
+  const KEY = 'raise-sliders';
+
+  const raise = () => {
+    const [h, k, s] = sliders.map(el => Number(el.value));
+    const weighted = 4 * h + 3 * k + 3 * s;              // 0 to 1000, whole number
+    return Math.round((10000 + 15 * weighted) / 100) / 10; // raise % to one decimal
+  };
+
+  const calculate = () => {
+    cancelAnimationFrame(outRaise.frame);
+    const r = raise();
+    const salary = Math.ceil(Number((8000 * (1 + r / 100) / 50).toFixed(2))) * 50;
+    outRaise.textContent = r.toFixed(1) + '%';
+    outEgp.textContent = '+' + (salary - 8000).toLocaleString('en-US');
+    column.style.setProperty('--level', 0.18 + 0.82 * (r - 10) / 15);
+    sliders.forEach(el => { el.parentElement.querySelector('.value').textContent = el.value; });
+  };
+
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(KEY));
+    if (Array.isArray(saved)) sliders.forEach((el, i) => { if (saved[i] !== undefined) el.value = saved[i]; });
+  } catch (e) { /* storage blocked: keep the defaults */ }
+
+  sliders.forEach(el => el.addEventListener('input', () => {
+    calculate();
+    try { sessionStorage.setItem(KEY, JSON.stringify(sliders.map(s => s.value))); } catch (e) {}
+  }));
+  calculate();
+
+  /* Count-up numbers */
+  const count = (el, from, to, format) => {
+    cancelAnimationFrame(el.frame);
+    if (still.matches) { el.textContent = format(to); return; }
+    const begin = performance.now();
+    const step = now => {
+      const t = Math.min(1, Math.max(0, (now - begin) / 1100));
+      el.textContent = format(from + (to - from) * (1 - Math.pow(1 - t, 3)));
+      if (t < 1) el.frame = requestAnimationFrame(step);
+    };
+    el.textContent = format(from);
+    el.frame = requestAnimationFrame(step);
+  };
+
+  const countUp = screen => {
+    screen.querySelectorAll('[data-count]').forEach(el => {
+      const d = el.dataset;
+      count(el, Number(d.from || 0), Number(d.count),
+        v => (d.prefix || '') + v.toFixed(Number(d.dec || 0)) + (d.suffix || ''));
+    });
+    if (screen.contains(outRaise)) count(outRaise, 10, raise(), v => v.toFixed(1) + '%');
+  };
+
+  /* Play each screen's animation every time it becomes current */
+  if ('IntersectionObserver' in window) {
+    const watcher = new IntersectionObserver(entries => {
+      entries.forEach(({ target, intersectionRatio }) => {
+        if (intersectionRatio >= 0.55) {
+          if (!target.classList.contains('play')) {
+            target.classList.remove('armed');
+            target.classList.add('play');
+            countUp(target);
+          }
+        } else if (intersectionRatio < 0.05) {
+          target.classList.remove('play');
+          target.classList.add('armed');
+        }
+      });
+    }, { root: deck, threshold: [0, 0.05, 0.55] });
+    screens.forEach(s => watcher.observe(s));
+  }
+
+  /* Moving between screens */
+  let current = 0;   // screen in view
+  let goal = 0;      // screen we are heading to
+  let settle;
+
+  const mark = () => {
+    dots.forEach((d, i) => {
+      if (i === current) d.setAttribute('aria-current', 'true');
+      else d.removeAttribute('aria-current');
+    });
+    prev.setAttribute('aria-disabled', current === 0);
+    next.setAttribute('aria-disabled', current === screens.length - 1);
+  };
+
+  const go = i => {
+    goal = Math.min(screens.length - 1, Math.max(0, i));
+    deck.scrollTo({ left: goal * deck.clientWidth, behavior: still.matches ? 'auto' : 'smooth' });
+  };
+
+  let width = deck.clientWidth;
+  deck.addEventListener('scroll', () => {
+    if (deck.clientWidth !== width) return;   // resizing: keep the same screen
+    current = Math.round(deck.scrollLeft / width);
+    mark();
+    clearTimeout(settle);
+    settle = setTimeout(() => { goal = current; }, 150);
+  }, { passive: true });
+
+  addEventListener('resize', () => {
+    width = deck.clientWidth;
+    deck.scrollTo({ left: current * width, behavior: 'auto' });
+  });
+
+  prev.addEventListener('click', () => go(goal - 1));
+  next.addEventListener('click', () => go(goal + 1));
+  dots.forEach((d, i) => d.addEventListener('click', () => go(i)));
+
+  addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.target.matches('input')) return;
+    if (e.key === ' ' && e.target.matches('button')) return;
+    let step = 0;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') step = 1;
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') step = -1;
+    if (e.key === ' ' && e.shiftKey) step = -1;
+    if (!step) return;
+    e.preventDefault();
+    go(goal + step);
+  });
+
+  /* Full screen */
+  const root = document.documentElement;
+  if (document.fullscreenEnabled && root.requestFullscreen) {
+    full.hidden = false;
+    full.addEventListener('click', () => {
+      const asked = document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen();
+      if (asked && asked.catch) asked.catch(() => {});
+    });
+  }
+
+  mark();
+}
+</script>
+</body>
+</html>
