@@ -411,6 +411,13 @@ function fmIso(v){ // "15/12/2026", "2026-12-15", "15/12/2026 10:00" -> "2026-12
   m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s);
   return m?`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`:"";
 }
+// Day of a D code (D + month, week of the month, day; docs/02: since Nov 2026 week 1 = days 1-7), in the year that puts it nearest to `near`
+// (yyyy-mm-dd). Codes up to Oct 2026 counted Saturday weeks: their real day is up to 6 days later. "" = cannot be read.
+function fmDDay(dc,near){
+  const m=/^D(\d\d)(\d\d)(\d\d)$/.exec(String(dc||"")),n=near?Date.parse(near+"T00:00:00Z"):NaN;if(!m||isNaN(n))return"";
+  const y=+near.slice(0,4),t=[y-1,y,y+1].map(x=>Date.UTC(x,+m[1]-1,(+m[2]-1)*7+ +m[3])).sort((a,b)=>Math.abs(a-n)-Math.abs(b-n))[0];
+  return new Date(t).toISOString().slice(0,10);
+}
 function fmExitFrom(values){ // 'Delivery Dates'!A:K -> {CODE: exit text}; K with a digit = left the factory
   const out={};
   for(const r of values||[]){const c=String((r||[])[0]??"").trim().toUpperCase(),x=String((r||[])[10]??"").trim();
@@ -432,15 +439,24 @@ function fmLiveFrom(tabs,exit,ship){ // tabs = {tabName: values from A1}; return
       const state=String(r[t.state-1]??"");
       rec.wip=!/DELIVERED/i.test(String(due))&&(t.arr?!!rec.arr:(/deliv/i.test(state)&&!/not/i.test(state)));
       const b=String(r[1]??"");
-      if(/(?:^|\n)\s*WIP\s*\d*\s*(?=\n|$)/i.test(b))rec.wip=true;
-      const gone=exit[code.toUpperCase()];if(gone){rec.out=gone;rec.wip=false}
-      const dc=/(?:^|\n)\s*(D\d{6,7})\s*(?=\n|$)/.exec(b);if(dc&&!rec.out){rec.out=dc[1];rec.wip=false}
+      const wipB=/(?:^|\n)\s*WIP\s*\d*\s*(?=\n|$)/i.test(b);if(wipB)rec.wip=true;
+      const dc=/(?:^|\n)\s*(D\d{6,7})\s*(?=\n|$)/.exec(b);
+      // Owner 30 Dec 2026 (markers): "in floor map, you are dealing mainly with stock code, and the machine code is only for declaring when the machine
+      // will be out in the A code system." A marker with a stock code is known by it alone: the delivery file's exit date, found by machine code, does not
+      // hide it (marker 168 arrived 12 Dec and was hidden by a 7 Dec exit of its machine code). It has left when its own column B cell has a D code. The
+      // Tracker sync types that D code by machine code too (168 got it back on 7, 21 and 28 Dec), so while column B says WIP the D code counts only
+      // once Assembly, Electricity and Delivery are all 100% and its day is not before the marker's arrival.
+      const mk=t.type==="M"&&!!st0&&st0.charAt(0)!=="/"&&/\d/.test(st0);
+      if(mk){const day=dc?fmDDay(dc[1],rec.arr):"";
+        if(dc&&(!wipB||([rec.a,rec.e,rec.d].every(x=>x===100)&&!(day&&day<rec.arr)))){rec.out=dc[1];rec.wip=false}}
+      else{const gone=exit[code.toUpperCase()];if(gone){rec.out=gone;rec.wip=false}
+        if(dc&&!rec.out){rec.out=dc[1];rec.wip=false}}
       // Owner 20 Dec 2026: Upcoming = State "Not Delivered" (not in the factory yet), some work done (column A % above 0), not shipped
       const pc=t.pct?fmPct(r[t.pct-1]):null;
       rec.up=!rec.out&&!/DELIVERED/i.test(String(due))&&/not\s*deliv/i.test(state)&&(pc||0)>0;
       const of=t.offer?String(r[t.offer-1]??"").trim():"";if(/^https:\/\/drive\.google\.com\//.test(of))rec.offer=of;
       const sp=ship[code.toUpperCase()];if(sp)rec.ship=sp;
-      const keys=[code.toUpperCase()];
+      const keys=mk?[]:[code.toUpperCase()];
       if(t.stock&&st0){keys.push(st0.toUpperCase());rec.stock=st0}
       keys.forEach(k=>{if(!out[k])out[k]=rec});
     }
@@ -488,7 +504,7 @@ function fmTrackerFrom(values){
       if(st&&mc&&/\d/.test(st)&&/\d/.test(mc)&&!out[st.toUpperCase()])out[st.toUpperCase()]=mc}}
   return out;
 }
-if(typeof module!=="undefined")module.exports={fmPct,fmIso,fmExitFrom,fmLiveFrom,fmDataFrom,fmLateFrom,fmTrackerFrom,FM_WO};
+if(typeof module!=="undefined")module.exports={fmPct,fmIso,fmDDay,fmExitFrom,fmLiveFrom,fmDataFrom,fmLateFrom,fmTrackerFrom,FM_WO};
 // ---- Owner 16 Dec 2026: Forecast. "The most readiness machines in factory 1 ... The painting is our reference for all
 // products." Router: Base (H) and Gantry (I) both count; CO2: Body (I). Marker left out (owner). Only location = factory 1.
 // FC_ORDER = stage words from the nearest to painting down. Owner 16 Dec: "MO, RFM, RFW, RFR, RFP, PAINT"; CO2 FM
@@ -568,6 +584,13 @@ function zone(l,c){
   if(c>=4&&c<=6)return["Fiber","--fiber"]; if(c>=7&&c<=10)return["CO2","--co2"]; if(c>=11)return["Marker","--marker"]; return["",'--plain'];
 }
 const typeOf=c=>{const code=String(c||"").toUpperCase();return /RM/.test(code)?"R":/^L\d/.test(code)?"C":/^\d+$/.test(code)?"M":/HPM/.test(code)?"H":/FIBER|FL/.test(code)||(/\dFM/.test(code)&&!/MFM/.test(code))?"F":"O"}; // Fiber: owner 16 Dec placeholders "Fiber laser stock code 1/2"; "...FM..." e.g. 25096FMI is UNVERIFIED
+// Owner 30 Dec 2026 (markers): "Make the stock code for the markers is the main code you are working with. We are just using the machine codes in
+// marker to identify when the machine will go out." A marker card is its stock code: its machine code never hides, joins or blocks a card. The machine
+// code is still used for the A code delivery day, the client and specs row (Data Base), the offer link and the search. Other types: as before.
+const isMk=k=>k.type==="M"&&!!k.code&&!/^\d{5}[A-Z]/i.test(String(k.code).trim());
+const cIds=k=>(isMk(k)?[k.code]:[k.code,k.wo,k.stock]).filter(Boolean).map(x=>String(x).toUpperCase()); // the codes that say which machine a card is
+const rIds=r=>(r.type==="M"&&r.stock?[r.stock]:[r.wo,r.stock]).filter(Boolean).map(x=>String(x).toUpperCase()); // the same for a live row
+let MK=new Map(); // marker machine code -> stock code, for a machine code typed in the tab (left out when two markers share it)
 // Owner rules 27 Nov: A+E+D all 100% -> Storage; Assembly 100% only -> B11 buffer
 const ruleLoc=(loc,a,e,d)=>a===100&&e===100&&d===100?"S":a===100?"B11":loc;
 const fresh=()=>withStock(SNAP.map(([loc,code,a,e,d,wo,due,arr])=>({code,wo,due,arr,loc:ruleLoc(loc,a,e,d),type:typeOf(code),a,e,d,size:/^L1610/.test(code)?"1610":/^L1390/.test(code)?"1390":""})));
@@ -594,7 +617,7 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cards))}catch(e){}};
 // ---- Owner 20 Dec 2026: "a button in the card to add a comment": one note per machine, kept in the hidden tab "Floor Map Comments"
 // (A machine code, B last edited, C who, D note). Saving replaces the machine's old note; an empty note deletes it.
 let NOTES={}; // CODE -> {text, when, who}
-const noteOf=k=>[k.code,k.wo,k.stock].map(x=>x&&NOTES[String(x).toUpperCase()]).find(Boolean)||null;
+const noteOf=k=>cIds(k).map(x=>NOTES[x]).find(Boolean)||null;
 function notesSet(rows){const m={};for(const r of (rows||[]).slice(1)){const c=String((r||[])[0]||"").trim().toUpperCase(),t=String((r||[])[3]||"").trim();if(c&&t&&!m[c])m[c]={text:t,when:String(r[1]||""),who:String(r[2]||"")}}NOTES=m;render()}
 const noteHtml=k=>{const n=noteOf(k);return n?`<div class="cnote" title="${esc(n.text)}">${esc(n.text)}</div>`:""};
 const noteBtn=k=>VIEW||typeof saveNote!=="function"?"":`<button type="button" class="notebtn${noteOf(k)?" has":""}" data-note="${esc(k.code)}" title="${noteOf(k)?"Edit the note":"Add a note"}" aria-label="Note for ${esc(k.code)}">✎</button>`;
@@ -624,7 +647,7 @@ const stage=k=>k.a==null?"No data":k.d>0?"Delivery":k.e>0?"Electricity":k.a>0?"A
 // ---- Phase 2 (16 Dec 2026): the 5 operations on every card. Owner 16 Dec: they happen in the machine's own place on the map.
 // From the saved copy of the Floor Map Data tab (start / finish / done of each stage, rebuilt every 4 hours).
 const OPS=["Pre-Assembly","Full Assembly","Panel Wiring","Machine Wiring","Testing + Packaging"],OPS_SHORT=["Pre","Full","Panel","Wiring","Test"];
-function opsOf(k){const s=(typeof snapGet==="function")&&(snapGet(dbKey(k))||snapGet(k.code)||(k.stock&&snapGet(k.stock)));
+function opsOf(k){const s=(typeof snapGet==="function")&&snapOf(k);
   const st=s&&Array.isArray(s.stages)?s.stages:null;if(!st)return null;
   return OPS.map(n=>{const x=st.find(y=>y.stage===n)||{};const plan=x.plan&&Object.keys(x.plan).length;
     return{n,state:x.done?"done":(x.start||x.finish||plan)?"on":"",start:x.start||"",finish:x.finish||""}})}
@@ -635,7 +658,7 @@ function opsHtml(k){const o=opsOf(k);if(!o)return"";
 // Owner 16 Dec 2026: the four main specs on the card (base size, gantry size, head type, gantry shoulder), from the
 // machine's Data Base row in the saved copy (Router - Data Base: L Base code, J Gant.Size, N HEAD, M G-Sh).
 const SPEC_COLS=[["Base","Base code"],["Gantry","Gant.Size"],["Head","HEAD"],["Shoulder","G-Sh"]];
-function specsOf(k){const s=(typeof snapGet==="function")&&(snapGet(dbKey(k))||snapGet(k.code)||(k.stock&&snapGet(k.stock)));
+function specsOf(k){const s=(typeof snapGet==="function")&&snapOf(k);
   const f=s&&s.det&&Array.isArray(s.det.fields)?s.det.fields:null;if(!f)return[];
   const get=n=>{const x=f.find(y=>String(y[0]).trim().toLowerCase()===n.toLowerCase());return x?String(x[1]??"").trim():""};
   return SPEC_COLS.map(([l,c])=>[l,get(c)]).filter(([l,v])=>v&&!/^(none|#n\/a|-+)$/i.test(v))}
@@ -955,18 +978,18 @@ function upSet(live){ // live = a full answer (the caller skips an empty one); t
   const here=new Set(),m=new Map(),off=r=>!(r.out||r.wip||r.up||r.arr),rs=Object.values(live).filter(Boolean);
   rs.forEach(r=>{if(!off(r))[r.wo,r.stock].forEach(x=>{if(lNorm(x))here.add(lNorm(x))})}); // a code on a second row that is here or gone
   for(const r of rs){if(!off(r))continue;
-    const wo=noZw(r.wo),st=noZw(r.stock),code=wo||st,id=lNorm(wo)+"|"+lNorm(st);
-    if(!code||m.has(id)||[wo,st].some(x=>x&&here.has(lNorm(x))))continue; // the feed repeats a row under its code and its stock code
+    const wo=noZw(r.wo),st=noZw(r.stock),mk=r.type==="M"&&!!st,code=mk?st:wo||st,id=lNorm(wo)+"|"+lNorm(st); // mk = a marker with a stock code: the stock code is its code
+    if(!code||m.has(id)||(mk?[st]:[wo,st]).some(x=>x&&here.has(lNorm(x))))continue; // the feed repeats a row under its code and its stock code
     const show=(r.type==="C"||r.type==="M")&&st?st:code,t=typeOf(show);
     m.set(id,{code,wo,stock:st!==code?st:"",type:t!=="O"?t:TYPES[r.type]?r.type:"O",a:r.a,e:r.e,d:r.d,due:r.due||"",arr:"",offer:r.offer||"",loc:"",size:""})}
   UPLIST=[...m.values()].sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999")||a.code.localeCompare(b.code));
   const sig=JSON.stringify(UPLIST),ch=sig!==UPSIG;UPSIG=sig;return ch}
 function upFind(qv){const q=lNorm(qv);if(!q)return[]; // a machine that has a card is left to the map search
   const have=new Set();cards.forEach(k=>[k.code,k.wo,k.stock].forEach(x=>{if(x)have.add(lNorm(x))}));
-  return UPLIST.filter(k=>[k.code,k.stock].some(x=>x&&lNorm(x).includes(q))&&![k.code,k.stock].some(x=>x&&have.has(lNorm(x))))}
+  return UPLIST.filter(k=>[k.code,k.stock,k.wo].some(x=>x&&lNorm(x).includes(q))&&![k.code,k.stock].some(x=>x&&have.has(lNorm(x))))}
 function upDue(k){if(!k.due)return"no due date";const d=lDays(k.due);return `due ${esc(fmt(k.due))} · ${d<0?`<span class="bad">${-d} d late</span>`:`in ${d} d`}`}
 function upRow(k){const of=offerUrl(k);
-  return `<div class="lwrap"><button type="button" class="lrow" data-lup="${esc(k.code)}"><b>${esc(k.code)}${k.stock?` <span class="note">${esc(k.stock)}</span>`:""}</b><span class="r">${upDue(k)}</span><small>${esc(TYPES[k.type][0])}${k.a>0?` · ${esc(k.a)}% work done`:""}</small></button>`+
+  return `<div class="lwrap"><button type="button" class="lrow" data-lup="${esc(k.code)}"><b>${esc(k.code)}${k.stock||(k.wo&&k.wo!==k.code)?` <span class="note">${esc(k.stock||k.wo)}</span>`:""}</b><span class="r">${upDue(k)}</span><small>${esc(TYPES[k.type][0])}${k.a>0?` · ${esc(k.a)}% work done`:""}</small></button>`+
     (of?`<a class="loff" href="${esc(of)}" target="_blank" rel="noopener" title="Technical offer of ${esc(k.code)}">Offer ↗</a>`:"")+"</div>"}
 const UP_MAX=20;
 const upHtml=list=>list.length?`<div class="upsec"><div class="upsh">Upcoming, not in the factory yet <span class="note">${list.length}</span></div>${list.slice(0,UP_MAX).map(upRow).join("")}${list.length>UP_MAX?`<p class="note">+${list.length-UP_MAX} more, type more of the code</p>`:""}</div>`:"";
@@ -1035,6 +1058,9 @@ function moveInBlock(code,dir){
 // Review 14 Dec 2026: a code in the sheet matches a card by its own code first, else by its work order or stock code,
 // so typing R-S-002 or 26052LMC in the tab moves the existing card instead of making a second one.
 function placeFound(found){
+  // Owner 30 Dec 2026: a marker's machine code typed in the tab means its stock code
+  if([...found.keys()].some(u=>MK.has(u))){const m=new Map();for(const [u,f] of found){const st=MK.get(u),id=st?st.toUpperCase():u;
+    if(!m.has(id)&&!(st&&found.has(id)))m.set(id,st?[st,f[1]]:f)}found=m}
   const used=new Set();
   for(const k of cards){let f=found.get(String(k.code).toUpperCase());
     if(!f)for(const x of [k.wo,k.stock])if(x&&found.has(String(x).toUpperCase())&&!used.has(String(x).toUpperCase())){f=found.get(String(x).toUpperCase());break}
@@ -1057,46 +1083,50 @@ function placeFound(found){
 let LIVE_WIP=null;
 function pruneCards(){
   if(!SHEET_CODES||!LIVE_WIP)return;
-  const keep=k=>k.loc||[k.code,k.wo,k.stock].some(x=>x&&(SHEET_CODES.has(String(x).toUpperCase())||LIVE_WIP.has(String(x).toUpperCase())))||(typeof pending!=="undefined"&&pending.some(p=>p.code===k.code));
+  const keep=k=>k.loc||cIds(k).some(x=>SHEET_CODES.has(x)||LIVE_WIP.has(x))||(typeof pending!=="undefined"&&pending.some(p=>p.code===k.code));
   const n=cards.length;cards=cards.filter(keep);if(cards.length!==n)save();
 }
 let SHEET_CODES=null; // codes in the tab at the last read (the artifact writes back only these in Not placed)
 // Owner 1 Dec: card A / E / D % and dates live from the Work Order tabs (server fmLive_), matched by card code or work order code.
 // Owner 12 Dec 2026: a machine with an exit date in the delivery file (Delivery Dates tab, column K) has left: hidden from the map
 const OUT=new Set();
-const isOut=k=>[k.code,k.wo,k.stock].some(x=>x&&OUT.has(String(x).toUpperCase()));
+const isOut=k=>cIds(k).some(x=>OUT.has(x));
 // Owner 30 Dec 2026 ("L1610S-0011, I can't find it"): a card kept in the browser holds the machine code of the day it was saved. When the sheet links
 // that machine to another stock code later, the old card still claimed it and the new one was never added. The card's own code decides its machine code.
 function fixCodes(live){
-  let ch=false;const up=x=>String(x||"").toUpperCase();
+  let ch=false;const up=x=>String(x||"").toUpperCase(),mkRows=Object.values(live).some(r=>r&&r.type==="M");
   for(const k of cards){const own=live[up(k.code)],by=k.wo&&live[up(k.wo)];let wo=k.wo||"";
-    if(own)wo=own.wo||"";else if(by&&by.stock&&up(by.stock)!==up(k.code))wo="";
+    if(own)wo=own.wo||"";else if(isMk(k)?mkRows:by&&by.stock&&up(by.stock)!==up(k.code))wo="";
     if(wo!==(k.wo||"")){k.wo=wo;ch=true}}
   return ch;
 }
 function applyLive(live,techs){
   if(!live&&!techs)return false;let ch=live?fixCodes(live):false;
-  if(live)for(const r of Object.values(live))if(r&&r.out)[r.wo,r.stock].forEach(x=>{if(x)OUT.add(String(x).toUpperCase())});
+  if(live&&Object.keys(live).length){OUT.clear(); // each full answer says again who has left, so a machine that is back shows without a reload
+    for(const r of Object.values(live))if(r&&r.out)rIds(r).forEach(x=>OUT.add(x));
+    MK=new Map();const two=new Set();for(const r of new Set(Object.values(live)))if(r&&r.type==="M"&&r.stock&&r.wo){const u=String(r.wo).toUpperCase();if(MK.has(u)&&MK.get(u)!==r.stock)two.add(u);MK.set(u,r.stock)}
+    two.forEach(u=>MK.delete(u))}
   if(OUT.size){const n0=cards.length;cards=cards.filter(k=>!isOut(k));if(cards.length!==n0)ch=true}
-  if(techs)for(const k of cards){const t=techs[String(k.wo||k.code).toUpperCase()]||techs[String(k.code).toUpperCase()]||null;
+  if(techs)for(const k of cards){const t=(!isMk(k)&&techs[String(k.wo||k.code).toUpperCase()])||techs[String(k.code).toUpperCase()]||null;
     if(JSON.stringify(t)!==JSON.stringify(k.techs||null)){k.techs=t;ch=true}}
   live=live||{};let upCh=false;
   // owner 1 Dec: every WIP machine of the Work Order tabs is on the page; one that is missing is added under Not placed
   const have=new Set();cards.forEach(k=>[k.code,k.wo,k.stock].forEach(x=>{if(x)have.add(String(x).toUpperCase())}));
-  if(Object.keys(live).length){LIVE_WIP=new Set();for(const r of Object.values(live))if(r&&(r.wip||r.up))[r.wo,r.stock].forEach(x=>{if(x)LIVE_WIP.add(String(x).toUpperCase())});
+  for(const r of Object.values(live))if(r&&r.type==="M"&&r.stock&&r.wo&&(r.wip||r.up))have.add(String(r.wo).toUpperCase()); // an order row with no stock code never doubles its marker
+  if(Object.keys(live).length){LIVE_WIP=new Set();for(const r of Object.values(live))if(r&&(r.wip||r.up))rIds(r).forEach(x=>LIVE_WIP.add(x));
     if(upSet(live))ch=upCh=true} // owner 28 Dec: off-map machines for the search (an empty answer keeps the last list)
   for(const r of new Set(Object.values(live))){
     if(!r||!(r.wip||r.up))continue; // owner 20 Dec 2026: Upcoming machines (not in the factory yet, work started) are on the page too
     const show=(r.type==="C"||r.type==="M")&&r.stock?r.stock:r.wo;
-    if([r.wo,r.stock,show].some(x=>x&&have.has(String(x).toUpperCase())))continue;
+    if(rIds(r).some(x=>have.has(x)))continue;
     cards.push({code:show,loc:"",type:typeOf(show)==="O"?r.type||"O":typeOf(show),a:r.a,e:r.e,d:r.d,wo:r.wo,due:r.due,arr:r.arr,size:/^L1610/.test(show)?"1610":/^L1390/.test(show)?"1390":"",stock:""});
     [r.wo,r.stock,show].forEach(x=>{if(x)have.add(String(x).toUpperCase())});ch=true;
   }
-  for(const k of cards){const r=live[String(k.code).toUpperCase()]||(k.wo&&live[String(k.wo).toUpperCase()]);if(!r)continue;
+  for(const k of cards){const r=live[String(k.code).toUpperCase()]||(!isMk(k)&&k.wo&&live[String(k.wo).toUpperCase()]);if(!r)continue;
     for(const f of ["a","e","d","arr","due","offer","up"])if(r[f]!==undefined&&k[f]!==r[f]){k[f]=r[f];ch=true}
     if(r.wo&&!k.wo){k.wo=r.wo;ch=true}
     const s=r.ship||null;if(JSON.stringify(s)!==JSON.stringify(k.ship||null)){if(s)k.ship=s;else delete k.ship;ch=true}}
-  const n=document.getElementById("livenote");if(n)n.textContent="A / E / D % and dates live from the Work Order tabs."+(OUT.size?" Machines with an exit date in the delivery file are hidden.":"");
+  const n=document.getElementById("livenote");if(n)n.textContent="A / E / D % and dates live from the Work Order tabs."+(OUT.size?" Machines with an exit date in the delivery file are hidden (a marker: once its own row has a D code and it is 100% done).":"");
   if(ch)save();
   if(upCh&&mOpenFor==="#late"&&mdlg.open)lateDraw(document.getElementById("mbody")); // the list was drawn before these machines were known
   return ch;
@@ -1107,6 +1137,7 @@ const DB_ALL=["Router - Data Base","Co2 - Data Base","Marker - Data Base","Hot P
 const DB_TABS={R:[DB_ALL[0]],C:[DB_ALL[1]],M:[DB_ALL[2]],H:[DB_ALL[3]],F:[DB_ALL[4]],O:DB_ALL};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dbKey=k=>String(k.wo||k.code).trim().toUpperCase();
+const hKey=k=>isMk(k)?String(k.code).trim().toUpperCase():dbKey(k); // durations and technicians: a marker by its stock code
 function dbFind(values,key){ // values = the tab from A1; returns the first row whose column B equals key
   const h=values[0]||[];
   for(let i=1;i<values.length;i++){const r=values[i]||[];if(String(r[1]??"").trim().toUpperCase()===key)
@@ -1120,15 +1151,16 @@ function snapSet(s){if(s&&s.late)lateSet(s.late);if(!s||!Array.isArray(s.items))
   for(const [keys,d] of s.items)for(const k of [].concat(keys||[]))if(d&&!m.has(String(k).toUpperCase()))m.set(String(k).toUpperCase(),d);
   DSNAP={at:String(s.at||""),m};return true}
 const snapGet=key=>DSNAP?DSNAP.m.get(String(key||"").trim().toUpperCase())||null:null;
+const snapOf=k=>isMk(k)?snapGet(k.code):snapGet(dbKey(k))||snapGet(k.code)||(k.stock&&snapGet(k.stock)); // the saved copy of a card
 const snapHist=key=>snapGet(key);
 const snapDet=(tabs,key)=>{const s=snapGet(key);return s&&("det" in s)&&(!s.det||[].concat(tabs).includes(s.det.tab))?{v:s.det}:null};
 // Owner 9 Dec 2026: "Late & upcoming" (same rules as the sheet's Report window > Late & upcoming), list made with the data refresh
 let LATE=null,LATEQ="";
 function lateSet(x){if(!x||!Array.isArray(x.late))return;LATE=x;const b=document.getElementById("latebtn");if(b)b.textContent="Late & upcoming ("+x.late.length+")"}
 const lDays=s=>Math.round((new Date(s+"T00:00")-today)/864e5);
-function lateCard(x){const u=x.code.toUpperCase(),s=(x.stock||"").toUpperCase();return cards.find(c=>[c.code,c.wo,c.stock].some(v=>v&&(v.toUpperCase()===u||(s&&v.toUpperCase()===s))))}
+function lateCard(x){const u=x.code.toUpperCase(),s=(x.stock||"").toUpperCase();if(x.type==="Marker"&&s)return cards.find(c=>String(c.code).toUpperCase()===s);return cards.find(c=>[c.code,c.wo,c.stock].some(v=>v&&(v.toUpperCase()===u||(s&&v.toUpperCase()===s))))}
 // Owner 28 Dec 2026: a row with no card takes the off-map upcoming machine of the same code, for its offer and details
-const upMatch=x=>{const ids=[x.code,x.stock].map(lNorm).filter(Boolean);return UPLIST.find(u=>[u.code,u.stock].some(v=>v&&ids.includes(lNorm(v))))};
+const upMatch=x=>{const ids=[x.code,x.stock].map(lNorm).filter(Boolean);return UPLIST.find(u=>[u.code,u.stock,u.wo].some(v=>v&&ids.includes(lNorm(v))))};
 function lateRow(x,late){const d=lDays(x.due),k=lateCard(x),m=k||upMatch(x); // m = card or off-map machine
   const when=late?`<span class="bad">${-d} d late</span>`:`in ${d} d`;
   const fc=x.arrived?(x.forecast?"forecast "+fmt(x.forecast):""):"not arrived";
@@ -1227,11 +1259,11 @@ async function openDetails(code){
   document.getElementById("mtitle").textContent=k.code;
   document.getElementById("msub").textContent=k.wo&&k.wo!==k.code?"Work order "+k.wo:"";
   mb.innerHTML=(offerUrl(k)?`<p class="offer"><a href="${esc(offerUrl(k))}" target="_blank" rel="noopener">Technical offer ↗</a></p>`:"")+(card?"":upFacts(k))+'<div id="mhist"><p class="note">Reading durations and technicians…</p></div><div id="mdb"><p class="note">Reading the Data Base tab…</p></div><div id="msnap"></div>';
-  if(snapGet(key)&&DSNAP.at)document.getElementById("msnap").innerHTML=`<p class="note">Saved copy · ${esc(DSNAP.at.replace(/ · \d+ s$/,""))} (new copy every 4 hours)</p>`;
+  if(snapGet(hKey(k))&&DSNAP.at)document.getElementById("msnap").innerHTML=`<p class="note">Saved copy · ${esc(DSNAP.at.replace(/ · \d+ s$/,""))} (new copy every 4 hours)</p>`;
   if(typeof moveHistory==="function"){const mv=moveHistory(k);if(mv)document.getElementById("msnap").insertAdjacentHTML("beforebegin",mv)}
   if(!mdlg.open)mdlg.showModal();
   const er=e=>esc((e&&(e.message||e.code))||"error");
-  if(typeof fetchHistory==="function")fetchHistory(k.type,key).then(h=>{if(mOpenFor===code)renderHistory(h)},e=>{if(mOpenFor===code)document.getElementById("mhist").innerHTML=`<p class="note">Could not read durations (${er(e)}).</p>`});
+  if(typeof fetchHistory==="function")fetchHistory(k.type,hKey(k)).then(h=>{if(mOpenFor===code)renderHistory(h)},e=>{if(mOpenFor===code)document.getElementById("mhist").innerHTML=`<p class="note">Could not read durations (${er(e)}).</p>`});
   else document.getElementById("mhist").innerHTML='<p class="note">Durations and technicians: open the map from the sheet (More &gt; Floor Map) or the web link.</p>';
   let res;try{res=await fetchDetails(tabs,key)}catch(e){if(mOpenFor===code)document.getElementById("mdb").innerHTML=`<p class="note">Could not read the Data Base (${er(e)}).</p>`;return}
   if(mOpenFor!==code)return;
@@ -1338,7 +1370,7 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="80a4e87bde";
+const FM_BUILD="ad30743493";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
