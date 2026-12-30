@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<!-- made by tools/build_dash.py of simplex-work-orders from tools/timedash.html: do not edit here -->
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Time tracking dashboard</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0B1220;--card:#131C2E;--line:#26334A;--text:#E6EDF7;--sub:#CBD5E1;--muted:#9AA7BD;--W:#22D3EE;--S:#FBBF24;--P:#A78BFA;--B:#7587A1;--H:#F472B6;--N:#7587A1;--red:#F87171}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 "IBM Plex Sans Arabic",Arial,sans-serif;font-variant-numeric:tabular-nums;overflow-x:hidden}
+.top{background:var(--card);border-bottom:1px solid var(--line)}
+.w{max-width:1240px;margin:auto;padding:0 max(16px,2.5vw)}
+.top .w{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end;padding-top:14px;padding-bottom:14px}
+h1{font-size:clamp(23px,3vw,32px);line-height:1.1;margin:0;flex:1 1 240px}
+h1 small{display:block;font-size:15px;font-weight:400;color:var(--sub);margin-top:5px}
+label{font-size:14px;color:var(--sub);display:grid;gap:4px;flex:1 1 150px;max-width:260px}
+select,input,button{font:600 16px "IBM Plex Sans Arabic",Arial,sans-serif;color:var(--text);background:var(--bg);border:1px solid #3A4A66;border-radius:8px;min-height:44px;padding:0 10px;width:100%}
+button{width:auto;padding:0 16px;color:var(--W);border-color:var(--W);cursor:pointer}button:disabled{opacity:.5}
+select:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid var(--S);outline-offset:1px}
+#msg{margin:14px 0 0;padding:10px 14px;border-radius:8px;background:#3A2410;color:#FDE3B0}#msg:empty{display:none}
+#sm{margin:14px 0 0;padding:10px 14px;border-radius:8px;background:var(--card);border:1px solid var(--line)}#sm:empty{display:none}#sm a{color:var(--W);font-weight:700;margin-left:8px}
+.f{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:14px 0}
+.f div{background:var(--card);border-radius:12px;padding:14px 16px}
+.f b{display:block;font-size:clamp(30px,3.6vw,46px);line-height:1.05;font-weight:700;white-space:nowrap}
+.f b small{font-size:.5em;font-weight:600;margin:0 6px 0 2px}
+.f span{font-size:16px;color:var(--sub)}
+.g{display:grid;gap:14px;padding-bottom:40px;align-items:start}
+.g.a{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+.g.b{grid-template-columns:repeat(3,minmax(0,1fr))}
+.col{display:grid;gap:14px}.all{grid-column:1/-1}
+section{background:var(--card);border-radius:12px;padding:16px 18px}
+h2{font-size:20px;line-height:1.2;margin:0 0 12px}
+h2 small{display:block;font-size:14px;font-weight:400;color:var(--muted);margin-top:3px}
+.p{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;padding:11px 0 11px 14px;border-top:1px solid var(--line);position:relative}
+.p::before{content:"";position:absolute;top:11px;bottom:11px;left:0;width:5px;border-radius:3px;background:var(--c)}
+.p .n{font-size:18px;font-weight:600;justify-self:start;overflow-wrap:anywhere}
+.p .t{font-size:21px;font-weight:700;white-space:nowrap;text-align:right}
+.p .d{font-size:15px;color:var(--sub)}.p .s{font-size:15px;font-weight:600;color:var(--c);text-align:right}
+.bar{margin:0 0 13px}.bar:last-child{margin-bottom:0}
+.bar p{display:flex;justify-content:space-between;gap:12px;margin:0 0 4px}.bar p b{white-space:nowrap}
+.bar p small{color:var(--muted);font-size:14px}
+.tr{display:flex;gap:2px;height:22px;background:#0F1828;border-radius:4px}.tr i{border-radius:4px;min-width:3px}
+.lg{display:flex;flex-wrap:wrap;gap:3px 16px;font-size:15px;color:var(--sub);margin-top:12px}
+.lg span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--c);margin-right:7px;vertical-align:-1px}
+.no{color:var(--muted);margin:0}
+.cnt{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 12px;color:var(--sub)}.cnt b{font-size:24px;color:var(--c);margin-right:5px}
+.chk{border-top:1px solid var(--line);padding:9px 0;font-size:15px;color:var(--sub)}.chk b{color:var(--text)}.chk em{font-style:normal;color:var(--red);display:block}
+@media(max-width:900px){.g.a,.g.b{grid-template-columns:minmax(0,1fr)}.f{grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}.f div{grid-column:span 2;padding:12px}.f div:nth-child(1),.f div:nth-child(2){grid-column:span 3}}
+@media(max-width:480px){label{flex-basis:calc(50% - 7px)}#re,#sl{flex:1 1 40%}.f div:nth-child(3),.f div:nth-child(4){grid-column:span 3}.f div:nth-child(5){grid-column:1/-1;display:flex;align-items:baseline;gap:10px}section{padding:14px}.p .t{font-size:19px}}
+</style></head><body>
+<div class="top"><div class="w"><h1>Time tracking<small id="at">Loading...</small></h1>
+<label>Day<input type="date" id="day"></label>
+<label>Department<select id="dept"><option>All</option><option>Assembly</option><option>Electrical</option><option>Delivery and Testing</option></select></label>
+<button id="re" type="button">Refresh</button>
+<button id="sl" type="button" hidden>Slides</button></div></div>
+<div class="w"><p id="msg" role="status"></p><p id="sm" role="status"></p><div class="f" id="figs"></div><div id="body"></div></div>
+<script>
+(function(){
+var DEP=["Assembly","Electrical","Delivery and Testing"],WORD={W:"Working",S:"Stopped",P:"At prayer",B:"On break",H:"On hold",N:"No open stage"},USED={W:"Worked",S:"Stopped",P:"Prayer",B:"Break",H:"On hold"},ORD={S:0,P:1,B:2,H:3,W:4,N:5},TOP=8;
+var X=null,got=0,now=0,lay="a",busy=false,ask=0,making=false;
+var SHEET=/*SHEET*/false; // true in the window over the sheet (tdbOpen): only there the button "Slides" shows
+var FEED=/*FEED*/"https://script.google.com/macros/s/AKfycbwcMeMoJZzzFdJTRxATy9j-GjM-ypFolSZI4OkktqorjJHOBwvNjxptSxPeCXmOAVw/exec?page=data"; // set only in the public web page (tools/build_dash.py --public): the data then comes from this address, not google.script.run
+var KEEP="tdbPub1",pick="",stale=false; // public page: pick = an earlier day the viewer chose ("" = follow today), stale = what shows is not a live reading
+function el(i){return document.getElementById(i);}
+// every text from the sheet goes through esc() before it joins the page
+function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
+function sum(a,f){return a.reduce(function(s,x){return s+f(x);},0);}
+function hm(m){return ("0"+Math.floor(m/60)).slice(-2)+":"+("0"+m%60).slice(-2);}
+function du(m){return m<60?m+" min":Math.floor(m/60)+" h"+(m%60?" "+m%60+" min":"");}
+function big(m){return m<60?m+"<small>min</small>":Math.floor(m/60)+"<small>h</small>"+(m%60?m%60+"<small>min</small>":"");}
+function plen(r,p){return Math.max(0,(p.b==null?(r.b==null?now:r.b):p.b)-p.a);}
+function off(r,k){return sum(r.pz,function(p){return !k||p.k===k?plen(r,p):0;});}
+function work(r){return Math.max(0,(r.b==null?now:r.b)-r.a-off(r));}
+function st(r){var p=r.pz.filter(function(p){return p.b==null;}).pop();return r.b!=null?{k:"N",a:r.b,r:""}:p?{k:p.k,a:p.a,r:p.k==="S"?p.r+(p.n?" ("+p.n+")":""):p.k==="H"?(p.n||""):""}:{k:"W",a:r.a,r:""};}
+function group(a,k,v){var m={},o=[];a.forEach(function(x){var n=k(x);if(!m["_"+n]){m["_"+n]={n:n,v:0,c:0,x:x};o.push(m["_"+n]);}m["_"+n].v+=v(x);m["_"+n].c++;});return o.sort(function(a,b){return b.v-a.v;});}
+function sec(h,s,b,c){return '<section class="'+(c||"")+'"><h2>'+h+(s?"<small>"+s+"</small>":"")+"</h2>"+b+"</section>";}
+function seg(v,m,c,t){return v?'<i style="width:'+100*v/m+"%;background:var(--"+c+')" title="'+esc(t)+" "+du(v)+'"></i>':"";}
+function bar(l,s,v,b){return '<div class="bar"><p><span>'+esc(l)+(s?" <small>"+esc(s)+"</small>":"")+"</span><b>"+v+'</b></p><div class="tr">'+b+"</div></div>";}
+function none(t){return '<p class="no">'+t+"</p>";}
+function person(c,n,t,d,s){return '<div class="p" style="--c:var(--'+c+')"><span class="n" dir="auto">'+esc(n)+'</span><span class="t">'+t+'</span><span class="d">'+d+'</span><span class="s">'+s+"</span></div>";}
+function people(rs){
+  // one line per technician: the open stage if there is one, else what was recorded this day
+  var g=group(rs,function(r){return r.w;},work).map(function(q){var mine=rs.filter(function(r){return r.w===q.n;}),o=mine.filter(function(r){return r.b==null;}).pop();return {n:q.n,v:q.v,mine:mine,o:o,s:o?st(o):{k:"N",a:0}};});
+  if(!g.length)return none("No time recorded.");
+  g.sort(function(a,b){return ORD[a.s.k]-ORD[b.s.k]||(a.o?a.s.a-b.s.a:b.v-a.v);});
+  return g.map(function(q){var s=q.s;
+    if(!q.o){var ms=group(q.mine,function(r){return r.code;},work),lost=sum(q.mine,function(r){return off(r,"S");});return person(X.today?"N":"W",q.n,du(q.v),ms.map(function(m){return esc(m.n);}).join(", "),X.today?"Worked today<br>no open stage":"Worked"+(lost?"<br>"+du(lost)+" stopped":""));}
+    return person(s.k,q.n,du(s.k==="W"?work(q.o):Math.max(0,now-s.a)),esc(q.o.code)+" &middot; "+esc(q.o.st)+(s.r?"<br>"+esc(s.r):""),WORD[s.k]+"<br>"+(s.k==="W"?"started ":"since ")+hm(s.a));}).join("");
+}
+function use(rs){
+  var ds=DEP.map(function(d){var q=rs.filter(function(r){return r.dep===d;});return {d:d,n:q.length,W:sum(q,work),S:sum(q,function(r){return off(r,"S");}),P:sum(q,function(r){return off(r,"P");}),B:sum(q,function(r){return off(r,"B");}),H:sum(q,function(r){return off(r,"H");})};}).filter(function(x){return x.n;});
+  var m=Math.max.apply(null,[1].concat(ds.map(function(x){return x.W+x.S+x.P+x.B+x.H;})));
+  return ds.length?ds.map(function(x){return bar(x.d,"",du(x.W)+" worked",["W","S","P","B","H"].map(function(k){return seg(x[k],m,k,USED[k]);}).join(""));}).join("")+'<div class="lg">'+["W","S","P","B","H"].map(function(k){return '<span style="--c:var(--'+k+')">'+USED[k]+"</span>";}).join("")+"</div>":none("No time recorded.");
+}
+function why(rs){
+  var a=[];rs.forEach(function(r){r.pz.forEach(function(p){if(p.k==="S")a.push({r:p.r,v:plen(r,p)});});});
+  var g=group(a,function(p){return p.r;},function(p){return p.v;}),m=Math.max.apply(null,[1].concat(g.map(function(x){return x.v;})));
+  return g.length?g.map(function(x){return bar(x.n,x.c+(x.c===1?" stop":" stops"),du(x.v),seg(x.v,m,"S",x.n));}).join(""):none("No stops recorded.");
+}
+function mach(rs){
+  var g=group(rs,function(r){return r.code;},work),m=Math.max.apply(null,[1].concat(g.map(function(x){return x.v;}))),rest=g.slice(TOP);
+  return g.length?g.slice(0,TOP).map(function(x){return bar(x.n,x.x.type,du(x.v),seg(x.v,m,"W",x.n));}).join("")+(rest.length?none("+ "+rest.length+" more, "+du(sum(rest,function(x){return x.v;}))+" together"):""):none("No time recorded.");
+}
+function draw(){
+  if(!X)return;
+  var dep=el("dept").value,t=X.today;
+  now=t&&!(FEED&&(stale||Date.now()-got>300000))?Math.max(X.now,Math.min(17*60,X.now+Math.floor((Date.now()-got)/60000))):X.now;
+  var mine=function(r){return dep==="All"||r.dep===dep;},rs=X.rows.filter(mine),chk=X.check.filter(mine);
+  var n=function(k){return rs.filter(function(r){return r.b==null&&st(r).k===k;}).length;},uniq=function(k){return group(rs,function(r){return r[k];},work).length;};
+  el("at").textContent=X.date+(t?", as at "+hm(now):"");
+  var lost=sum(rs,function(r){return off(r,"S");}),of=t?" today":"";
+  el("figs").innerHTML=(t?[[n("W"),"Working now","W"],[n("S"),"Stopped now","S"]]:[[uniq("w"),"Technicians",""],[uniq("code"),"Machines",""]]).concat([[big(sum(rs,work)),"Worked"+of,"" ],[big(lost),"Lost to stops"+of,"S"],[chk.length,"Rows to check",chk.length?"red":""]])
+    .map(function(f){return "<div><b"+(f[2]?' style="color:var(--'+f[2]+')"':"")+">"+f[0]+"</b><span>"+f[1]+"</span></div>";}).join("");
+  var c=chk.length?sec("Which rows need checking?","Their hours may be wrong."+(FEED?"":" Correct them in the Time Tracking tab."),chk.slice(0,20).map(function(r){return '<div class="chk"><b><bdi>'+esc(r.w)+"</bdi></b>, "+esc(r.code)+", "+esc(r.st)+(r.time?", "+esc(r.time):"")+(FEED?"":", row "+Number(r.row))+"<em>"+esc(r.what)+"</em></div>";}).join("")+(chk.length>20?none("+ "+(chk.length-20)+" more"):""),lay==="b"?"all":""):"";
+  var ti=t?"Who is working, and who is stopped?":"Who worked?",su=t?"Stopped technicians come first.":"";
+  el("body").innerHTML=lay==="a"
+    ?'<div class="g a"><div class="col">'+sec(ti,su,people(rs))+c+'</div><div class="col">'+sec("What stopped the work?","Break and prayer are not counted here.",why(rs))+sec("How was the time used?","",use(rs))+sec("Which machines got the hours?","",mach(rs))+"</div></div>"
+    :'<div class="g b">'+DEP.filter(function(d){return dep==="All"||d===dep;}).map(function(d){var q=rs.filter(function(r){return r.dep===d;});return sec(d,"",'<p class="cnt"><span style="--c:var(--W)"><b>'+du(sum(q,work))+'</b>worked</span><span style="--c:var(--S)"><b>'+du(sum(q,function(r){return off(r,"S");}))+"</b>lost</span></p>"+people(q));}).join("")+sec("What stopped the work?","Break and prayer are not counted here.",why(rs),"all")+c+"</div>";
+}
+function show(r){X=r;got=Date.now();if(!el("day").value||(FEED&&!pick&&el("day").value!==r.iso))el("day").value=r.iso;el("day").max=r.max;el("msg").textContent=r.note||"";draw();}
+function load(fresh){
+  if(busy)return;
+  if(FEED)return pull();
+  if(!window.google||!google.script)return;
+  var my=++ask;busy=true;el("re").disabled=true;
+  var end=function(){busy=false;el("re").disabled=false;if(my!==ask)load(false);};
+  google.script.run.withSuccessHandler(function(r){if(r&&r.ok&&my===ask)show(r);else if(r&&!r.ok)el("msg").textContent=r.error;end();})
+    .withFailureHandler(function(e){el("msg").textContent="Could not read Time Tracking: "+(e&&e.message||e)+" Press Refresh to try again.";end();})
+    .tdbData({iso:el("day").value,fresh:!!fresh});
+}
+// ---- the public page only (FEED): the data comes by fetch; the last good answer of today is kept on this device and shown at once next time
+function cairo(){var p={};new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).forEach(function(x){p[x.type]=x.value;});return {iso:p.year+"-"+p.month+"-"+p.day,hm:p.hour+":"+p.minute};}
+function good(d){return !!d&&/^\d{4}-\d{2}-\d{2}$/.test(d.iso)&&typeof d.max==="string"&&typeof d.date==="string"&&typeof d.now==="number"&&Array.isArray(d.check)&&d.check.every(Boolean)&&Array.isArray(d.rows)&&d.rows.every(function(r){return r&&typeof r.a==="number"&&Array.isArray(r.pz)&&r.pz.every(function(p){return p&&/^[BPSH]$/.test(p.k);});});}
+function lost(why){
+  stale=true;draw();
+  if(!X)el("at").textContent="No data";
+  el("msg").textContent="Live data could not be read at "+cairo().hm+"."+(why?" "+why:"")+(X?" Still showing "+X.date+" as read at "+hm(X.now)+", not live.":" Press Refresh to try again.");
+}
+function pull(){
+  var my=++ask,ac=new AbortController(),to=setTimeout(function(){ac.abort();},90000);
+  var end=function(){clearTimeout(to);busy=false;el("re").disabled=false;if(my!==ask)load(false);};
+  busy=true;el("re").disabled=true;
+  fetch(FEED+"&q=time&iso="+encodeURIComponent(pick),{cache:"no-store",signal:ac.signal}).then(function(r){return r.json();}).then(function(j){
+    if(my!==ask)return;
+    if(!j||!j.ok||!good(j.data))return lost(j&&j.ok===false?j.error:"");
+    stale=false;show(j.data);
+    if(j.data.today)try{localStorage.setItem(KEEP,JSON.stringify(j.data));}catch(e){}
+  }).catch(function(){if(my===ask)lost("");}).then(end,end);
+}
+function saved(){
+  try{var d=JSON.parse(localStorage.getItem(KEEP));if(good(d)&&d.today&&d.iso===cairo().iso){stale=true;show(d);el("msg").textContent="Saved copy of "+hm(d.now)+", getting live data...";}}catch(e){}
+}
+// Slides: a deck of the day and department on the screen; its link stays until one of the two is changed
+function slides(){
+  if(making||!X||!window.google||!google.script)return;
+  if(el("day").value!==X.iso){el("sm").textContent="That day is not on the screen yet. Press Slides again when it shows.";return;}
+  var dep=el("dept").value,what=X.date+", "+(dep==="All"?"All departments":dep);
+  var end=function(){making=false;el("sl").disabled=false;};
+  making=true;el("sl").disabled=true;el("sm").textContent="Making the slides...";
+  google.script.run.withSuccessHandler(function(r){
+    end();
+    if(r&&r.ok&&/^https:\/\/(docs|drive)\.google\.com\//.test(r.url))el("sm").innerHTML=esc(what)+': <a href="'+esc(r.url)+'" target="_blank" rel="noopener">Open the slides</a>';
+    else el("sm").textContent=r&&r.error||"Could not make the slides. Press Slides to try again.";
+  }).withFailureHandler(function(e){end();el("sm").textContent="Could not make the slides: "+(e&&e.message||e);})
+    .tdbSlides({iso:X.iso,dept:dep});
+}
+function unlink(){if(!making)el("sm").textContent="";}
+el("sl").hidden=!SHEET;
+el("sl").onclick=slides;
+el("dept").onchange=function(){unlink();draw();};
+el("day").onchange=function(){unlink();if(FEED){var v=el("day").value;pick=v&&v!==cairo().iso?v:"";}if(busy)ask++;else load(false);if(window.tdbDemo)window.tdbDemo.day(el("day").value);};
+el("re").onclick=function(){load(true);if(window.tdbDemo)draw();};
+setInterval(function(){if(X&&X.today&&!document.hidden)draw();},60000);
+setInterval(function(){if((FEED?!pick:X&&X.today)&&!document.hidden)load(false);},120000);
+window.tdb={show:show,layout:function(x){lay=x;draw();}};
+if(FEED){document.addEventListener("visibilitychange",function(){if(!document.hidden&&!pick)load(false);});saved();}
+load(false);
+})();
+</script></body></html>
