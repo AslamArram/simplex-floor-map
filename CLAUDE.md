@@ -5,4 +5,6 @@
 - **Sonnet 5.6** does all the execution: writing and editing files, code, commands, sheet writes.
 - Sonnet effort: `high` by default, `xhigh` (ultra high) when the task is hard or risky.
 - How: in a session running on Opus, hand each execution step to a subagent with `model: sonnet` and `effort: high` or `xhigh`. This rule is the owner's standing request to use subagents for that. In a terminal, `/model opusplan` plans on Opus and executes on Sonnet.
+- Parallel (owner, 30 Dec 2026): use more than one subagent, up to 4 at the same time, whenever the work can be split into independent parts. Never run more than 4 at once.
+- Give each subagent its own files or its own part, so that two never edit the same file. Only one of them commits and pushes at a time.
 - This file cannot switch a session's own model. If a session runs on another model, or a Sonnet subagent is not available, tell the owner before executing.
