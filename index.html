@@ -616,6 +616,9 @@ const techOpen=new Set(); // cards whose technician list is open (owner 1 Dec: n
 // Not a saved place: it leaves Not placed by itself and comes back to Not placed once the State says Deliverd.
 const isUp=k=>!k.loc&&!!k.up;
 const whereName=k=>k.loc?locName(k.loc):k.up?"Upcoming":"Not placed";
+// Owner 30 Dec 2026 ("those codes are not added to the floor map"): a machine that has just arrived was the last card of a long Not placed
+// list. Not placed now shows the newest arrival first; cards with no arrival date come last. Display only: the order in the tab is not touched.
+const byArrival=list=>list.map((k,i)=>[k,i]).sort((x,y)=>(y[0].arr||"").localeCompare(x[0].arr||"")||x[1]-y[1]).map(x=>x[0]);
 const inFactory=k=>k.up?null:k.arr?Math.max(0,Math.round((today-dOf(k.arr))/864e5)):null;
 const stage=k=>k.a==null?"No data":k.d>0?"Delivery":k.e>0?"Electricity":k.a>0?"Assembly":"Not started";
 // ---- Phase 2 (16 Dec 2026): the 5 operations on every card. Owner 16 Dec: they happen in the machine's own place on the map.
@@ -722,12 +725,14 @@ function render(){
   document.querySelectorAll(".cell .cards").forEach(c=>c.innerHTML="");
   tray.innerHTML="";let free=0,dl=0,upn=0;const utray=document.getElementById("utray");if(utray)utray.innerHTML="";
   BREAKS=ruleBreaks();
+  const np=[];
   cards.forEach(k=>{
     if(ftype&&k.type!==ftype)return;                   // owner 18 Dec: type filter
     if(k.loc==="DL"){dl++;if(!showDL)return}
     const box=k.loc&&document.querySelector(`.cell[data-loc="${k.loc}"] .cards`);
-    if(box)box.appendChild(cardEl(k));else{k.loc="";if(k.up&&utray){utray.appendChild(cardEl(k));upn++}else{tray.appendChild(cardEl(k));free++}}
+    if(box)box.appendChild(cardEl(k));else{k.loc="";if(k.up&&utray){utray.appendChild(cardEl(k));upn++}else{np.push(k);free++}}
   });
+  byArrival(np).forEach(k=>tray.appendChild(cardEl(k)));
   const m=document.querySelector('.cell[data-loc="C11"]');if(m){m.classList.add("nine");const box=m.querySelector(".cards");for(let i=box.children.length;i<9;i++){const p=document.createElement("div");p.className="slot";box.appendChild(p)}}
   document.querySelectorAll(".cell").forEach(c=>{const n=c.querySelectorAll(".card").length;c.classList.toggle("has",n>0);c.classList.toggle("dense",n>6&&!c.classList.contains("nine"));c.classList.toggle("can",!!selected)});
   tray.classList.toggle("can",!!selected);
@@ -917,7 +922,7 @@ function renderPhone(){
   const off=q?upFind(q):[];
   let list,title;
   if(q){list=cs.filter(k=>[k.code,k.wo,k.stock].some(v=>String(v||"").toUpperCase().includes(q)));title=`Search “${esc(searchEl.value.trim())}”`}
-  else if(pSel!=null){list=at(pSel);title=pSel.length<=3&&/\d/.test(pSel)?`Block ${pSel}`:locName(pSel==="_"?"":pSel)}
+  else if(pSel!=null){list=pSel==="_"?byArrival(at(pSel)):at(pSel);title=pSel.length<=3&&/\d/.test(pSel)?`Block ${pSel}`:locName(pSel==="_"?"":pSel)}
   else{list=cs.filter(k=>lateDays(k)>0).sort((a,b)=>lateDays(b)-lateDays(a));title="Late machines"}
   // Owner 20 Dec 2026: up / down buttons on the machines of a block that holds 2 or more (not in search, areas or the late list)
   const ordOn=!q&&pSel!=null&&validLoc(pSel)&&list.length>1;
@@ -1303,7 +1308,8 @@ async function loadFileFeed(){
   const f=await fileJson("feed.json");if(!f||!f.data||liveGot||(capAt&&new Date(f.saved||0).getTime()<=capAt))return; // older than the last capture: keep the capture
   const d=new Date(f.saved||0);copyAt=isNaN(d)?"":(d.toDateString()===new Date().toDateString()?"":d.toLocaleDateString("en-GB",{day:"numeric",month:"short"})+" ")+hhmm(d);
   const ch=applyLive(f.data.live,f.data.techs);if(!applySheet(f.data.grid)&&ch)render();
-  if(!liveGot)setSync(liveFailed?"Sheet slow, showing saved copy of "+copyAt:"Saved copy of "+copyAt+" · getting live…",liveFailed); // review 14 Dec: say how old the copy is
+  const old=!isNaN(d)&&Date.now()-d.getTime()>CAP_FRESH; // 30 Dec 2026: a copy over an hour old misses new arrivals, so it is marked in red
+  if(!liveGot)setSync(liveFailed?"Sheet slow, showing "+(old?"old":"saved")+" copy of "+copyAt:(old?"Old":"Saved")+" copy of "+copyAt+" · getting live…",liveFailed||old); // review 14 Dec: say how old the copy is
 }
 const fetchLate=()=>feed({q:"late"});
 const fetchForecast=()=>feed({q:"forecast"},90000); // owner 16 Dec 2026: {router, co2} = Factory 1 rows of the two Data Base tabs // owner 9 Dec: made on request when the saved copy has no list yet
@@ -1323,7 +1329,7 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="e60d814c91";
+const FM_BUILD="c9626e4cf6";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
