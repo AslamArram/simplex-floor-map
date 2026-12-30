@@ -1065,8 +1065,17 @@ let SHEET_CODES=null; // codes in the tab at the last read (the artifact writes 
 // Owner 12 Dec 2026: a machine with an exit date in the delivery file (Delivery Dates tab, column K) has left: hidden from the map
 const OUT=new Set();
 const isOut=k=>[k.code,k.wo,k.stock].some(x=>x&&OUT.has(String(x).toUpperCase()));
+// Owner 30 Dec 2026 ("L1610S-0011, I can't find it"): a card kept in the browser holds the machine code of the day it was saved. When the sheet links
+// that machine to another stock code later, the old card still claimed it and the new one was never added. The card's own code decides its machine code.
+function fixCodes(live){
+  let ch=false;const up=x=>String(x||"").toUpperCase();
+  for(const k of cards){const own=live[up(k.code)],by=k.wo&&live[up(k.wo)];let wo=k.wo||"";
+    if(own)wo=own.wo||"";else if(by&&by.stock&&up(by.stock)!==up(k.code))wo="";
+    if(wo!==(k.wo||"")){k.wo=wo;ch=true}}
+  return ch;
+}
 function applyLive(live,techs){
-  if(!live&&!techs)return false;let ch=false;
+  if(!live&&!techs)return false;let ch=live?fixCodes(live):false;
   if(live)for(const r of Object.values(live))if(r&&r.out)[r.wo,r.stock].forEach(x=>{if(x)OUT.add(String(x).toUpperCase())});
   if(OUT.size){const n0=cards.length;cards=cards.filter(k=>!isOut(k));if(cards.length!==n0)ch=true}
   if(techs)for(const k of cards){const t=techs[String(k.wo||k.code).toUpperCase()]||techs[String(k.code).toUpperCase()]||null;
@@ -1329,7 +1338,7 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="c9626e4cf6";
+const FM_BUILD="80a4e87bde";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
