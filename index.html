@@ -421,10 +421,12 @@ function fmDDay(dc,near){
 function fmExitFrom(values){ // 'Delivery Dates'!A:K -> {CODE: exit text}; K with a digit = left the factory
   const out={};
   for(const r of values||[]){const c=String((r||[])[0]??"").trim().toUpperCase(),x=String((r||[])[10]??"").trim();
-    if(c&&/\d/.test(c)&&/\d/.test(x))out[c]=x}
+    if(c&&/\d/.test(c)&&/\d/.test(x))fmExitCodes(c).forEach(k=>{out[k]=x})}
   return out;
 }
-function fmLiveFrom(tabs,exit,ship){ // tabs = {tabName: values from A1}; returns {CODE: rec} like the server
+// Owner 31 Dec 2026: one delivery row can hold two codes of one machine ("26079MFMIINV/ 26079MFMC"): the exit counts for each
+function fmExitCodes(c){const p=c.split("/").map(x=>x.trim()).filter(x=>/^\d{5,6}[A-Z]{2,}$/.test(x));return p.length>1?[c].concat(p):[c]}
+function fmLiveFrom(tabs,exit,ship,onMap){ // tabs = {tabName: values from A1}; onMap = codes of the Floor Map tab; returns {CODE: rec} like the server
   const out={},first=v=>String(v??"").split(/\n/)[0].trim();exit=exit||{};ship=ship||{};
   for(const t of FM_WO){
     const v=(tabs&&tabs[t.tab])||[];
@@ -461,6 +463,9 @@ function fmLiveFrom(tabs,exit,ship){ // tabs = {tabName: values from A1}; return
       keys.forEach(k=>{if(!out[k])out[k]=rec});
     }
   }
+  // Owner 31 Dec 2026: a machine on the Floor Map tab with no Work Order row (26002PMC) was never checked against the delivery file
+  for(const c of onMap||[]){const k=String(c||"").trim().toUpperCase();
+    if(!out[k]&&/^\d{5,6}[A-Z]{2,}$/.test(k)&&exit[k])out[k]={a:null,e:null,d:null,arr:"",due:"",wo:k,type:"O",stock:"",wip:false,up:false,out:exit[k]}}
   return out;
 }
 // 'Floor Map Data' tab (rebuilt by the server every 4 hours): one row per card, JSON in the "Map data (JSON)" column.
@@ -504,7 +509,7 @@ function fmTrackerFrom(values){
       if(st&&mc&&/\d/.test(st)&&/\d/.test(mc)&&!out[st.toUpperCase()])out[st.toUpperCase()]=mc}}
   return out;
 }
-if(typeof module!=="undefined")module.exports={fmPct,fmIso,fmDDay,fmExitFrom,fmLiveFrom,fmDataFrom,fmLateFrom,fmTrackerFrom,FM_WO};
+if(typeof module!=="undefined")module.exports={fmPct,fmIso,fmDDay,fmExitFrom,fmExitCodes,fmLiveFrom,fmDataFrom,fmLateFrom,fmTrackerFrom,FM_WO};
 // ---- Owner 16 Dec 2026: Forecast. "The most readiness machines in factory 1 ... The painting is our reference for all
 // products." Router: Base (H) and Gantry (I) both count; CO2: Body (I). Marker left out (owner). Only location = factory 1.
 // FC_ORDER = stage words from the nearest to painting down. Owner 16 Dec: "MO, RFM, RFW, RFR, RFP, PAINT"; CO2 FM
@@ -1209,7 +1214,7 @@ async function openLate(){
 function lateDraw(mb){const box=mb.querySelector("#llist");if(!box||!LATE)return;
   box.innerHTML=`<h3>Late (${LATE.late.length})</h3>`+lateGroups(LATE.late,1)+
     `<h3>Due in the next ${LATE.ahead} days (${LATE.upcoming.length})</h3>`+lateGroups(LATE.upcoming,0)+
-    '<p class="note">Late = due date passed, not packaged. Forecast = today + typical days of the stages left. Same rules as Report window &gt; Late &amp; upcoming.</p>';
+    '<p class="note">Late = due date passed, not packaged. Forecast = today + typical days of the stages left. Same rules as Report window &gt; Late &amp; upcoming.'+(LATE.leftText?" "+esc(LATE.leftText):"")+'</p>';
   box.querySelectorAll("[data-lcode]").forEach(b=>b.onclick=()=>{if(b.dataset.lcode)openDetails(b.dataset.lcode)});
   if(LATEQ)lateFilter(mb,LATEQ)}
 document.getElementById("latebtn").onclick=()=>openLate();
@@ -1235,7 +1240,9 @@ async function openForecast(){
     catch(e){if(mOpenFor==="#fc")mb.innerHTML=`<p class="note">Could not read the Data Base (${esc((e&&e.message)||e)}).</p>`;return}
     if(mOpenFor!=="#fc")return}
   document.getElementById("msub").textContent="Factory 1 · "+FCAST.at;
-  const ty=t=>FCAST.list.filter(x=>x.type===t);
+  // Owner 31 Dec 2026: a machine that has arrived here is not in Factory 1 any more, even while the Data Base still says so
+  const here=x=>{const k=fcCard(x);return !!(k&&k.arr&&!k.up)};
+  const ty=t=>FCAST.list.filter(x=>x.type===t&&!here(x));
   mb.innerHTML=`<p class="note">Most ready first. Painting is the reference: a Router counts by its later part, so Base and Gantry both have to be near painting. Order: ${FC_ORDER.slice().reverse().join(" → ")}. Marker left out.</p>`+
     `<h3>Router (${ty("Router").length})</h3>`+fcGroups(ty("Router"))+`<h3>CO2 (${ty("CO2").length})</h3>`+fcGroups(ty("CO2"));
   mb.querySelectorAll("[data-lcode]").forEach(b=>b.onclick=()=>{if(b.dataset.lcode)openDetails(b.dataset.lcode)});
@@ -1370,7 +1377,7 @@ function refreshNow(){setSync("Refreshing…");barOn=true;refresh();loadFileSnap
 // owner 7 Dec: details copy only from the file (saved every 2 h); asking the slow sheet script for it from every phone made it slower
 // Owner 13 Dec 2026 ("where is the technical offer link?"): a page left open (or the installed app) kept the old map.
 // Now it checks for a newer published map every 10 minutes and when it comes back to the screen, and reloads itself.
-const FM_BUILD="ad30743493";
+const FM_BUILD="51cf8e3243";
 async function checkNewBuild(){try{const t=await fetch("./?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
   const m=/const FM_BUILD="([0-9a-f]{10})"/.exec(t),dl=document.getElementById("mdlg");
   if(m&&m[1]!==FM_BUILD&&!(dl&&dl.open)&&!searchEl.value)location.reload()}catch(e){}}
