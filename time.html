@@ -21,9 +21,9 @@ button{width:auto;padding:0 16px;color:var(--W);border-color:var(--W);cursor:poi
 select:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid var(--S);outline-offset:1px}
 #msg{margin:14px 0 0;padding:10px 14px;border-radius:8px;background:#3A2410;color:#FDE3B0}#msg:empty{display:none}
 #sm{margin:14px 0 0;padding:10px 14px;border-radius:8px;background:var(--card);border:1px solid var(--line)}#sm:empty{display:none}#sm a{color:var(--W);font-weight:700;margin-left:8px}
-.f{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:14px 0}
-.f div{background:var(--card);border-radius:12px;padding:14px 16px}
-.f b{display:block;font-size:clamp(30px,3.6vw,46px);line-height:1.05;font-weight:700;white-space:nowrap}
+.f{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:14px 0}
+.f div{background:var(--card);border-radius:12px;padding:14px 12px}
+.f b{display:block;font-size:clamp(24px,2.6vw,40px);line-height:1.05;font-weight:700;white-space:nowrap}
 .f b small{font-size:.5em;font-weight:600;margin:0 6px 0 2px}
 .f span{font-size:16px;color:var(--sub)}
 .g{display:grid;gap:14px;padding-bottom:40px;align-items:start}
@@ -47,8 +47,9 @@ h2 small{display:block;font-size:14px;font-weight:400;color:var(--muted);margin-
 .no{color:var(--muted);margin:0}
 .cnt{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 12px;color:var(--sub)}.cnt b{font-size:24px;color:var(--c);margin-right:5px}
 .chk{border-top:1px solid var(--line);padding:9px 0;font-size:15px;color:var(--sub)}.chk b{color:var(--text)}.chk em{font-style:normal;color:var(--red);display:block}
-@media(max-width:900px){.g.a,.g.b{grid-template-columns:minmax(0,1fr)}.f{grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}.f div{grid-column:span 2;padding:12px}.f div:nth-child(1),.f div:nth-child(2){grid-column:span 3}}
-@media(max-width:480px){label{flex-basis:calc(50% - 7px)}#re,#sl{flex:1 1 40%}.f div:nth-child(3),.f div:nth-child(4){grid-column:span 3}.f div:nth-child(5){grid-column:1/-1;display:flex;align-items:baseline;gap:10px}section{padding:14px}.p .t{font-size:19px}}
+@media(max-width:1000px){.f{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:900px){.g.a,.g.b{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){label{flex-basis:calc(50% - 7px)}#re,#sl{flex:1 1 40%}.f{grid-template-columns:repeat(2,minmax(0,1fr))}.f b{font-size:clamp(24px,7.8vw,30px)}section{padding:14px}.p .t{font-size:19px}}
 </style></head><body>
 <div class="top"><div class="w"><h1>Time tracking<small id="at">Loading...</small></h1>
 <label>Day<input type="date" id="day"></label>
@@ -62,6 +63,7 @@ var DEP=["Assembly","Electrical","Delivery and Testing"],WORD={W:"Working",S:"St
 var X=null,got=0,now=0,lay="a",busy=false,ask=0,making=false;
 var SHEET=/*SHEET*/false; // true in the window over the sheet (tdbOpen): only there the button "Slides" shows
 var FEED=/*FEED*/"https://script.google.com/macros/s/AKfycbwcMeMoJZzzFdJTRxATy9j-GjM-ypFolSZI4OkktqorjJHOBwvNjxptSxPeCXmOAVw/exec?page=data"; // set only in the public web page (tools/build_dash.py --public): the data then comes from this address, not google.script.run
+var OPEN=9*60,CLOSE=17*60; // the working day, as TT.OPEN_MIN / CLOSE_MIN of the script
 var KEEP="tdbPub1",pick="",stale=false; // public page: pick = an earlier day the viewer chose ("" = follow today), stale = what shows is not a live reading
 function el(i){return document.getElementById(i);}
 // every text from the sheet goes through esc() before it joins the page
@@ -74,6 +76,28 @@ function plen(r,p){return Math.max(0,(p.b==null?(r.b==null?now:r.b):p.b)-p.a);}
 function off(r,k){return sum(r.pz,function(p){return !k||p.k===k?plen(r,p):0;});}
 function work(r){return Math.max(0,(r.b==null?now:r.b)-r.a-off(r));}
 function st(r){var p=r.pz.filter(function(p){return p.b==null;}).pop();return r.b!=null?{k:"N",a:r.b,r:""}:p?{k:p.k,a:p.a,r:p.k==="S"?p.r+(p.n?" ("+p.n+")":""):p.k==="H"?(p.n||""):""}:{k:"W",a:r.a,r:""};}
+// minutes that could have been worked: by the technicians of rs (the rows on screen; X.rows = every row of the day) and by the present ones without a row
+// (X.idle: numbers only, from the server). 0 = not known or nothing recorded. The same as tdbAvail_ of the script
+function avail(rs,dep){
+  if(!X.idle||!rs.length)return 0;
+  var all=X.rows,end=X.today?Math.max(OPEN,Math.min(now,CLOSE)):CLOSE,total=0,m;
+  var mark=function(set,r,p){for(var i=p.a,z=p.b==null?(r.b==null?now:r.b):p.b;i<z;i++)set[i]=1;};
+  var breaks=function(out,deps){all.forEach(function(r){if(deps.indexOf(r.dep)>=0)r.pz.forEach(function(p){if(p.k==="B")mark(out,r,p);});});};
+  group(rs,function(r){return r.w;},function(){return 0;}).forEach(function(q){
+    var out={},on={};
+    all.filter(function(r){return r.w===q.n;}).forEach(function(r){var off={};r.pz.forEach(function(p){mark(off,r,p);if(p.k==="B"||p.k==="P")mark(out,r,p);});for(var i=r.a,z=r.b==null?now:r.b;i<z;i++)if(!off[i])on[i]=1;});
+    breaks(out,rs.filter(function(r){return r.w===q.n&&DEP.indexOf(r.dep)>=0;}).map(function(r){return r.dep;}));
+    for(m=OPEN;m<end;m++)if(!out[m]||on[m])total++;
+  });
+  DEP.forEach(function(d){
+    var n=Number(dep==="All"?(X.idle.all||{})[d]:dep===d?X.idle[d]:0)||0,out={},free=0;
+    if(!n)return;
+    breaks(out,[d]);
+    for(m=OPEN;m<end;m++)if(!out[m])free++;
+    total+=n*free;
+  });
+  return total;
+}
 function group(a,k,v){var m={},o=[];a.forEach(function(x){var n=k(x);if(!m["_"+n]){m["_"+n]={n:n,v:0,c:0,x:x};o.push(m["_"+n]);}m["_"+n].v+=v(x);m["_"+n].c++;});return o.sort(function(a,b){return b.v-a.v;});}
 function sec(h,s,b,c){return '<section class="'+(c||"")+'"><h2>'+h+(s?"<small>"+s+"</small>":"")+"</h2>"+b+"</section>";}
 function seg(v,m,c,t){return v?'<i style="width:'+100*v/m+"%;background:var(--"+c+')" title="'+esc(t)+" "+du(v)+'"></i>':"";}
@@ -106,13 +130,15 @@ function mach(rs){
 function draw(){
   if(!X)return;
   var dep=el("dept").value,t=X.today;
-  now=t&&!(FEED&&(stale||Date.now()-got>300000))?Math.max(X.now,Math.min(17*60,X.now+Math.floor((Date.now()-got)/60000))):X.now;
+  now=t&&!(FEED&&(stale||Date.now()-got>300000))?Math.max(X.now,Math.min(CLOSE,X.now+Math.floor((Date.now()-got)/60000))):X.now;
   var mine=function(r){return dep==="All"||r.dep===dep;},rs=X.rows.filter(mine),chk=X.check.filter(mine);
   var n=function(k){return rs.filter(function(r){return r.b==null&&st(r).k===k;}).length;},uniq=function(k){return group(rs,function(r){return r[k];},work).length;};
   el("at").textContent=X.date+(t?", as at "+hm(now):"");
   var lost=sum(rs,function(r){return off(r,"S");}),of=t?" today":"";
-  el("figs").innerHTML=(t?[[n("W"),"Working now","W"],[n("S"),"Stopped now","S"]]:[[uniq("w"),"Technicians",""],[uniq("code"),"Machines",""]]).concat([[big(sum(rs,work)),"Worked"+of,"" ],[big(lost),"Lost to stops"+of,"S"],[chk.length,"Rows to check",chk.length?"red":""]])
-    .map(function(f){return "<div><b"+(f[2]?' style="color:var(--'+f[2]+')"':"")+">"+f[0]+"</b><span>"+f[1]+"</span></div>";}).join("");
+  var worked=sum(rs,work),could=avail(rs,dep);
+  var how=!rs.length?"Nothing recorded.":!X.idle?"Not shown: "+(X.idleWhy||"the team was not sent")+".":"Worked time divided by available time: all technicians of the department who are not marked absent, 9:00 to "+(t?"now (at most 17:00)":"17:00")+", without break and prayer.";
+  el("figs").innerHTML=(t?[[n("W"),"Working now","W"],[n("S"),"Stopped now","S"]]:[[uniq("w"),"Technicians",""],[uniq("code"),"Machines",""]]).concat([[big(worked),"Worked"+of,"" ],[big(lost),"Lost to stops"+of,"S"],[could?Math.round(100*worked/could)+"<small>%</small>":"-","Performance"+of,"",how],[chk.length,"Rows to check",chk.length?"red":""]])
+    .map(function(f){return "<div"+(f[3]?' title="'+esc(f[3])+'"':"")+"><b"+(f[2]?' style="color:var(--'+f[2]+')"':"")+">"+f[0]+"</b><span>"+f[1]+"</span></div>";}).join("");
   var c=chk.length?sec("Which rows need checking?","Their hours may be wrong."+(FEED?"":" Correct them in the Time Tracking tab."),chk.slice(0,20).map(function(r){return '<div class="chk"><b><bdi>'+esc(r.w)+"</bdi></b>, "+esc(r.code)+", "+esc(r.st)+(r.time?", "+esc(r.time):"")+(FEED?"":", row "+Number(r.row))+"<em>"+esc(r.what)+"</em></div>";}).join("")+(chk.length>20?none("+ "+(chk.length-20)+" more"):""),lay==="b"?"all":""):"";
   var ti=t?"Who is working, and who is stopped?":"Who worked?",su=t?"Stopped technicians come first.":"";
   el("body").innerHTML=lay==="a"
