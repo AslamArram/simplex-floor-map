@@ -14,19 +14,18 @@ jobs:
       - name: Feed
         run: |
           U="https://script.google.com/macros/s/AKfycbwcMeMoJZzzFdJTRxATy9j-GjM-ypFolSZI4OkktqorjJHOBwvNjxptSxPeCXmOAVw/exec?page=data"
-          for q in "" 2026-12-29 2026-12-28 2026-12-27 2026-12-29 2027-12-31; do
+          for q in "" 2026-12-29; do
             curl -sSL --max-time 100 -o b.txt -w "%{time_total}s " "$U&q=time&iso=$q"
-            python3 -c "import json;j=json.load(open('b.txt'));d=j.get('data') or {};R=d.get('rows') or [];C=d.get('check') or [];print('data keys',sorted(d)[:12],'ok',j.get('ok'),j.get('error',''),d.get('iso'),'now',d.get('now'),'rows',len(R),'people',len({r['w'] for r in R}),'numbered',sum(r['w'].startswith('Technician ') for r in R),'check',len(C),'other machine',sum(r['code']=='Other machine' for r in R+C),'other stage',sum(r['st']=='Other stage' for r in R+C),'keys',sorted({k for r in R+C for k in r}))"
+            python3 -c "import json;j=json.load(open('b.txt'));d=j.get('data') or {};R=d.get('rows') or [];C=d.get('check') or [];print('data keys',sorted(d)[:14],'idle',d.get('idle'),d.get('idleWhy'),'ok',j.get('ok'),j.get('error',''),d.get('iso'),'now',d.get('now'),'rows',len(R),'people',len({r['w'] for r in R}),'numbered',sum(r['w'].startswith('Technician ') for r in R),'check',len(C),'other machine',sum(r['code']=='Other machine' for r in R+C),'other stage',sum(r['st']=='Other stage' for r in R+C),'keys',sorted({k for r in R+C for k in r}))"
           done
-          curl -sSL "$U" | python3 -c "import json,sys;d=json.load(sys.stdin);print('floor map feed ok',d.get('ok'),len((d.get('data') or {}).get('live') or {}))"
       - name: Page in a browser
         run: |
-          npm i -s playwright@1.49.1 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
+          npm i -s playwright@1.49.1 >/dev/null 2>&1 && timeout 150 npx playwright install chromium >/dev/null 2>&1
           cat > t.js <<'JS'
           const {chromium}=require('playwright');(async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:390,height:800}});
           p.on('pageerror',e=>console.log('PAGEERROR',e.message));p.on('requestfailed',r=>console.log('REQFAIL',r.url().slice(0,60)));
           const u='https://aslamarram.github.io/simplex-floor-map/time.html';let s=0;
-          for(let i=0;i<12;i++){s=(await p.goto(u+'?x='+Date.now())).status();if(s===200)break;await p.waitForTimeout(10000)}
+          for(let i=0;i<12;i++){s=(await p.goto(u+'?x='+Date.now())).status();if(s===200&&/Performance/.test(await p.content()))break;await p.waitForTimeout(10000)}
           console.log('HTTP',s);
           await p.waitForFunction(()=>/as at/.test(document.getElementById('at').textContent)||document.getElementById('msg').textContent,{timeout:100000}).catch(()=>console.log('TIMEOUT'));
           console.log(JSON.stringify(await p.evaluate(()=>({at:document.getElementById('at').textContent,msg:document.getElementById('msg').textContent,figs:document.getElementById('figs').innerText.replace(/\s+/g,' '),people:document.querySelectorAll('.p').length,overflow:document.documentElement.scrollWidth-innerWidth}))));
